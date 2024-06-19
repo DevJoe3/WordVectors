@@ -15,3 +15,14 @@ Now, a 'Personal Access Token' must be used. To generate a PAT:
 
 To use the access token, execute git commands to github as usual. When asked for a password, enter
 the PAT and not your regular account password.
+
+# How to store an access token locally
+Due to PATs being long, it may be convenient to store the password within git locally.
+
+To do this, within the local git repository:
+1) execute `git config --global credential.helper store`
+
+The next time you interact with the remote Github repository, you will be asked to enter a
+username and password. After entering the username and PAT, it will then be stored in the
+local git repository. You will not need to enter either your username or PAT again from this
+local repository.
