@@ -83,5 +83,32 @@ def findError( array input, array output, matrix w, ...etc... ):
 	
 	#END
 
-def updateWeights( similar args to the findError function ):
 
+
+
+# Pass in a weight matrix, w, of dimension [V]x[D]
+#
+# Pass in a scalar error, e
+#
+# Pass in a scalar step size, dw, this is the learning rate
+#
+def updateWeights( matrix W, scalar e, scalar dw ):
+
+	# Derivation of dE/dW for reference:
+	#
+	# Relationships required for back-prop derivation
+	# E = 1 - sum(CP_i)
+	# CP_i = exp( d_i )/sum( exp( d_j ) )
+	# d_i = W_ij * I_j
+	#
+	# Derivative is then:
+	# dE/dW_ij
+	# = [dE/dCP_i]*[dCP_i/dW_jk]
+	# = [dE/dCP_i]*[dCP_i/dd_j]*[dd_j/dW_kl]
+	# We are now free of implicit derivatives
+	#
+	# Calculating derivatives:
+	# [dE/dCP_i]*[dCP_i/dd_j]*[dd_j/dW_kl]
+	# Vector: [dE/dCP_i] = -CP_i
+	# Matrix: [dCP_i/dd_i] = (1/sum( exp( d_j ) ))*[d/dd_i]*(exp( d_i )) + (exp( d_i ))*[d/dd_i]*(1/sum( exp( d_j ) ))
+	# 
