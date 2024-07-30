@@ -5,18 +5,33 @@
 # Required libraries
 import numpy as np
 import numpy.linalg as la
+from numpy import exp
 import random
+import ipdb as db
+
+
+
+# Set log info
+##############
+
+logFile = "./log.txt"
+open(logFile, 'w').close()
+logHandle = open(logFile,"a")
+logHandle.write('''
+#################################
+##### RUNNING main.py ###########
+#################################
+\n\n
+''')
 
 # Set parameters
 ################
 
 vocabulary = ["my","name","is","Bob"] # In practice, this will be imported
 
-vocabularySize = 10
+vocabularySize = 100
 
-embeddingSize = 5
-
-
+embeddingSize = 50
 
 
 
@@ -34,7 +49,7 @@ W = np.zeros(shape=(Vs,Es))
 
 
 Mean = 0
-Variance = 10
+Variance = 1
 
 # Initialise weight matrix 
 for i in range(0,Vs,1):
@@ -44,14 +59,14 @@ for i in range(0,Vs,1):
 
 
 
-def main():
+def main(W,Vs):
+
+	logHandle.write("Start of main function.\n")
+
 	inputIndex = 1
-	output = [1,2,3,4]
-	findError(inputIndex,output,W)
-
-
-main()
-
+	outputIndices = [10,2,3,4]
+	error = findError(inputIndex,outputIndices,W,Vs)
+	print(error)
 
 
 
@@ -74,14 +89,20 @@ main()
 # Pass in the weight matrix, of dimension VxD - the rows/columns of this matrix are the
 # vectorial representations of each word, call this w
 #
-def findError( inputIndex, output, w ):
+def findError( inputIndex, outputIndices, W, Vs ):
 
+	logHandle.write("\nStart of findError function.\n")
+	
+	logHandle.write("\nThe weight matrix to find an error for is:\n")
+	logHandle.write(str(W) + "\n\n")
 	# Convert 1-hot input index to an embedded vector
+	# The result is a 1xD vector
 	#
 	# Notes: This is quicker than performing mat mul of [input]x[w]
 	#
-	embeddedInput = w[inputIndex,:]
-	print(embeddedInput)
+	embeddedInput = W[inputIndex,:]
+	logHandle.write("The embeddedInput vector is:\n")
+	logHandle.write(str(embeddedInput) + "\n\n")
 
 	# Find the distance between the input and all vocabulary words
 	# This is the inner product between two words
@@ -91,8 +112,12 @@ def findError( inputIndex, output, w ):
 	# This requires setting a criteria and only finding distances between
 	# words matching this criteria. For example, those far from our input
 	#
+	# overlaps is a [Vs]x[1] vector
+	overlaps = np.zeros(Vs)
 	for i in range(0, Vs, 1):
-		overlaps[i] = la.dot(W[i,:],embeddedInput);
+		overlaps[i] = np.dot(W[i,:],embeddedInput);
+	logHandle.write("The overlaps are:\n")
+	logHandle.write(str(overlaps) + "\n\n")
 
 
 	# Normalise the distances so they are probabilities
@@ -100,22 +125,39 @@ def findError( inputIndex, output, w ):
 	# Use the exponential normalisation method
 	#
 	# First, compute the normalisation constant
-	#
-	#normConstant = sum( exp( overlaps[:] ) )
+	normConstant = 0
+	for i in range(0, Vs, 1):
+		normConstant = normConstant + exp( overlaps[i] )
+	logHandle.write("The normConstant is:\n")
+	logHandle.write(str(normConstant) + "\n\n")
+
 
 	# Next, find the probabilities of our context words:
 	#
-	#for( each context word ):
-	#	contextProbabilities[i] = overlaps[i]/normConstant
+	contextWordAmount = len(outputIndices)
+	Os = contextWordAmount
 
+	contextProbabilities = np.zeros(Os)
+
+	for i in range(0, Os, 1):
+		outputIndex = outputIndices[i]
+		contextProbabilities[i] = exp(overlaps[outputIndex])/normConstant
+	logHandle.write("The context probabilities are:\n")
+	logHandle.write(str(contextProbabilities) + "\n\n")
 
 
 	# Convert the probability set to a scalar we can use as an error value
 	# Achieve this by summing all context probabilities
 	#
-	#error = 1 - sum( contextProbabilities[:] )
-	
-	#END
+	error = 1
+	for i in range(0, Os, 1):
+		error = error - contextProbabilities[i]
+		print(contextProbabilities[i])
+	logHandle.write("The error is:\n")
+	logHandle.write(str(error) + "\n\n")
+
+
+	return error
 
 
 
@@ -177,9 +219,12 @@ def updateWeights( W, e, dw, inputIndex ):
 	#dW_ij = N^2 * C_k * I_l * [ M - C_k ]
 
 	# Update weight matrix
-	#W_ij = W_ij + dW_ij
+	W_ij = W_ij + dW_ij
 
 
 
 
+
+
+main(W,Vs)
 
