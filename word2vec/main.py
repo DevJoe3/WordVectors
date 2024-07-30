@@ -15,9 +15,18 @@ import ipdb as db
 ##############
 
 logFile = "./log.txt"
+resultFile = "./results.txt"
 open(logFile, 'w').close()
+open(resultFile, 'w').close()
 logHandle = open(logFile,"a")
 logHandle.write('''
+#################################
+##### RUNNING main.py ###########
+#################################
+\n\n
+''')
+resultHandle = open(resultFile,"a")
+resultHandle.write('''
 #################################
 ##### RUNNING main.py ###########
 #################################
@@ -29,10 +38,81 @@ logHandle.write('''
 
 vocabulary = ["my","name","is","Bob"] # In practice, this will be imported
 
-vocabularySize = 100
+vocabularySize = 3
 
-embeddingSize = 50
+embeddingSize = 3
 
+trainingLength = 10
+
+stepSize = 0.0001
+
+inputIndex = 0
+
+outputIndices = [1,2]
+
+
+
+# Allow the user to override default parms
+print('''
+#################################
+##### RUNNING main.py ###########
+#################################
+\n\n
+''')
+
+print("\nSet custom parameters? (Enter 'Yes' to set custom. Enter an empty string for no): ")
+choice = input()
+print("\n")
+
+if choice != "":
+	print("\nSet the number of steps to perform: ")
+	trainingLength = int(input())
+	print("\n")
+
+	print("Use a step size of: ")
+	stepSize = float(input())
+	print("\n")
+
+	print("Use a vocabulary size of: ")
+	vocabularySize = int(input())
+	print("\n")
+
+	print("Use an embedding size of: ")
+	embeddingSize = int(input())
+	print("\n\n\n")
+
+# Log settings
+resultHandle.write('''
+Parameters
+##########
+\n
+''')
+resultHandle.write('stepSize: ' + str(stepSize) + '\n')
+resultHandle.write('trainingLength: ' + str(trainingLength) + '\n')
+resultHandle.write('vocabularySize: ' + str(vocabularySize) + '\n')
+resultHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
+resultHandle.write('\n\n')
+resultHandle.write('''
+Results
+##########
+\n
+''')
+
+logHandle.write('''
+Parameters
+##########
+\n
+''')
+logHandle.write('stepSize: ' + str(stepSize) + '\n')
+logHandle.write('trainingLength: ' + str(trainingLength) + '\n')
+logHandle.write('vocabularySize: ' + str(vocabularySize) + '\n')
+logHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
+logHandle.write('\n\n')
+logHandle.write('''
+Results
+##########
+\n
+''')
 
 
 # Create abbreviations
@@ -49,7 +129,7 @@ W = np.zeros(shape=(Vs,Es))
 
 
 Mean = 0
-Variance = 1
+Variance = 0.1
 
 # Initialise weight matrix 
 for i in range(0,Vs,1):
@@ -59,16 +139,21 @@ for i in range(0,Vs,1):
 
 
 
-def main(W,Vs):
+def main(W,Vs,Es, trainingLength, stepSize, inputIndex, outputIndices):
 
 	logHandle.write("Start of main function.\n")
 
-	inputIndex = 1
-	outputIndices = [10,2,3,4]
+	# Find error for random initialisation
 	error = findError(inputIndex,outputIndices,W,Vs)
-	print(error)
+	resultHandle.write("Initial error: " + str(error) + "\n")
 
+	for i in range(0,trainingLength,1):
+		W = updateWeights( W, error, stepSize, inputIndex, Vs, Es )
+		error = findError(inputIndex,outputIndices,W,Vs)
+		resultHandle.write("Step " + str(i) + " error: " + str(error) + "\n")
+		print("Error after step " + str(i) + " is: " + str(error))
 
+	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
 
 # Algorithm
 ###########
@@ -152,10 +237,8 @@ def findError( inputIndex, outputIndices, W, Vs ):
 	error = 1
 	for i in range(0, Os, 1):
 		error = error - contextProbabilities[i]
-		print(contextProbabilities[i])
 	logHandle.write("The error is:\n")
 	logHandle.write(str(error) + "\n\n")
-
 
 	return error
 
@@ -168,7 +251,9 @@ def findError( inputIndex, outputIndices, W, Vs ):
 #
 # Pass in a scalar step size, dw, this is the learning rate
 #
-def updateWeights( W, e, dw, inputIndex ):
+def updateWeights( W, e, stepSize, inputIndex, Vs, Es ):
+
+	logHandle.write("\nStart of updateWeights function.\n\n")
 
 	# Derivation of dE/dW for reference:
 	#
@@ -204,27 +289,52 @@ def updateWeights( W, e, dw, inputIndex ):
 	#
 
 	# Find d_i
-	#d_i = inner_product( W[inputVec], W[i] )
+	d = np.zeros(Vs)
+	C = np.zeros(Vs)
+	N = 0
+	for i in range(0, Vs, 1):
+		d[i] = np.dot( W[inputIndex,:], W[i,:] )
 
-	# Find C_i
-	#C_i = exp( d_i )
+		# Find C_i
+		C[i] = exp( d[i] )
 
-	# Find N
-	#N = sum( C_i )^-1
+		# Find N
+		N = N + C[i]
 
 	# Find M
-	#M = N * sum( C_i^2 )
+	M = 0
+	for i in range(0, Vs, 1):
+		M = M + C[i]**2
+	M = N * M
+
+
+	logHandle.write("Update variables are:\n")
+	logHandle.write("d: " + str(d) + "\n")
+	logHandle.write("C: " + str(C) + "\n")
+	logHandle.write("N: " + str(N) + "\n")
+	logHandle.write("M: " + str(M) + "\n\n")
+
 
 	# Find update amount
-	#dW_ij = N^2 * C_k * I_l * [ M - C_k ]
+	I = W[inputIndex,:]
+	dW = np.zeros([Vs,Es])
+	for i in range(0, Es, 1):
+		for j in range(0, Vs, 1):
+			dW[j,i] = N**2 * C[j] * I[i] * (M - C[j])
+	logHandle.write("Update matrix is:\n")
+	logHandle.write(str(dW) + "\n\n")
+
 
 	# Update weight matrix
-	W_ij = W_ij + dW_ij
+	for i in range(0, Es, 1):
+		for j in range(0, Vs, 1):
+			W[j,i] = W[j,i] + stepSize * dW[j,i]
+	logHandle.write("New weight matrix is:\n")
+	logHandle.write(str(W) + "\n\n")
+
+	return W
 
 
 
-
-
-
-main(W,Vs)
+main(W,Vs,Es, trainingLength, stepSize, inputIndex, outputIndices)
 
