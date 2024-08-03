@@ -18,8 +18,8 @@ from CBOW.algorithm import updateWeights as updateWeightsCBOW
 # Set log info
 ##############
 
-logFile = "./log.txt"
-resultFile = "./results.txt"
+logFile = "./output/log.txt"
+resultFile = "./output/results.txt"
 open(logFile, 'w').close()
 open(resultFile, 'w').close()
 logHandle = open(logFile,"a")
@@ -42,13 +42,13 @@ resultHandle.write('''
 
 vocabulary = ["my","name","is","Bob"] # In practice, this will be imported
 
-vocabularySize = 3
+vocabularySize = 1000
 
-embeddingSize = 3
+embeddingSize = 25
 
-trainingLength = 10
+trainingLength = 20000
 
-stepSize = 0.0001
+stepSize = 0.001
 
 inputIndex = [1,2]
 
@@ -57,7 +57,7 @@ outputIndex = 0
 # Set distribution for initialisation of weight matrix
 # Currently, this is a gaussian
 Mean = 0
-Variance = 0.1
+Variance = 5
 
 
 

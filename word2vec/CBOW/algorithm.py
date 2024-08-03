@@ -107,6 +107,8 @@ def updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, l
 		for j in range(0,Es,1):
 			A[j] = A[j] + W[inputIndex[i],[j]]/c
 
+#	db.set_trace()
+
 	# Calculate all overlaps
 	O = np.zeros(Vs)
 	for i in range(0,Vs,1):
@@ -137,6 +139,8 @@ def updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, l
 	logHandle.write("Overlaps: " + str(O) + "\n")
 	logHandle.write("Norm constant: " + str(const) + "\n\n")
 	logHandle.write("Errors: " + str(error) + "\n\n")
+
+	logHandle.write("Probability of output word: " + str(expO[outputIndex]/const) + "\n\n")
 
 
 	
