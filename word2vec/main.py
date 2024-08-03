@@ -13,7 +13,7 @@ from skipGram.algorithm import findError as findErrorSG
 from skipGram.algorithm import updateWeights as updateWeightsSG
 from CBOW.algorithm import findError as findErrorCBOW
 from CBOW.algorithm import updateWeights as updateWeightsCBOW
-
+from fileHandling.fileHandling import loadCorpus
 
 # Set log info
 ##############
@@ -41,6 +41,9 @@ resultHandle.write('''
 ################
 
 vocabulary = ["my","name","is","Bob"] # In practice, this will be imported
+
+vocabulary = loadCorpus('./input/wiki_wlp.txt', 100)
+print(vocabulary)
 
 vocabularySize = 1000
 
