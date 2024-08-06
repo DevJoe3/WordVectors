@@ -13,6 +13,8 @@ from skipGram.algorithm import findError as findErrorSG
 from skipGram.algorithm import updateWeights as updateWeightsSG
 from CBOW.algorithm import findError as findErrorCBOW
 from CBOW.algorithm import updateWeights as updateWeightsCBOW
+from CBOW.algorithm import extractTrainingSample as extractTrainingSample
+
 from fileHandling.fileHandling import loadCorpus
 
 # Set log info
@@ -40,22 +42,23 @@ resultHandle.write('''
 # Set parameters
 ################
 
-vocabulary = ["my","name","is","Bob"] # In practice, this will be imported
-
-vocabulary = loadCorpus('./input/wiki_wlp.txt', 100)
-print(vocabulary)
-
 vocabularySize = 1000
+
+[corpus, vocabulary] = loadCorpus('./input/wiki_wlp.txt', vocabularySize)
+
+vocabularySize = len(vocabulary)
 
 embeddingSize = 25
 
-trainingLength = 20000
+trainingLength = 25
 
 stepSize = 0.001
 
 inputIndex = [1,2]
 
 outputIndex = 0
+
+contextSpread = 2
 
 # Set distribution for initialisation of weight matrix
 # Currently, this is a gaussian
@@ -84,10 +87,6 @@ if choice != "":
 
 	print("Use a step size of: ")
 	stepSize = float(input())
-	print("\n")
-
-	print("Use a vocabulary size of: ")
-	vocabularySize = int(input())
 	print("\n")
 
 	print("Use an embedding size of: ")
@@ -150,7 +149,20 @@ for i in range(0,Vs,1):
 
 
 
-def main(W,Vs,Es, trainingLength, stepSize, inputIndex, outputIndex, resultHandle, logHandle):
+def minimiseTrainingSample( W, stepSize, inputIndex, outputIndex, vocabulary,):
+	# Place all code here...
+	a = 1
+
+
+	# Train
+	print("\n\n\n")
+	print("Now updating for:\n")
+	inputWords = []
+	for j in range(0,2*contextSpread,1):
+		inputWords.append(vocabulary[inputIndex[j]])
+	print("Context words: " + str(inputWords) + "\n")
+	print("Output word is: " + str(vocabulary[outputIndex]) + "\n\n")
+
 
 	logHandle.write("Start of main function.\n")
 
@@ -166,5 +178,37 @@ def main(W,Vs,Es, trainingLength, stepSize, inputIndex, outputIndex, resultHandl
 
 	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
 
-main(W,Vs,Es, trainingLength, stepSize, inputIndex, outputIndex, resultHandle, logHandle)
 
+
+
+# Loop over corpus
+
+for sampleNumber in range( 0, len(corpus) - contextSpread, 1):
+
+
+	[ inputIndex, outputIndex ] = extractTrainingSample(sampleNumber, contextSpread, vocabulary, corpus)
+
+	minimiseTrainingSample()
+
+
+
+
+
+
+
+
+
+
+### PLAN ###
+############
+a='''
+Create a function taking:
+- a training sample producing function
+	- in the CBOW case, this is a function f(sampleNumber) that returns
+	[ [inputIndices,...,...] , outputIndex ] 
+	- in my implementation, it is a function of:
+		- contextSpread
+		- vocabulary
+		- corpus
+- 
+'''

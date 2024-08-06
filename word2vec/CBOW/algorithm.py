@@ -167,3 +167,40 @@ def updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, l
 	logHandle.write(str(W) + "\n\n")
 
 	return W
+
+# Return an array of inputIndex and a scalar outputIndex
+# There should be a 1-1 mapping from sampleNumber to sample set returned
+def extractTrainingSample(sampleNumber, contextSpread, vocabulary, corpus):
+
+	inputIndex = []
+
+	vocabularySize = len(vocabulary)
+
+	# Ensure we start at the right place
+	corpusOutputIndex = sampleNumber + contextSpread
+
+	# Find the input indices before and after our word
+	for relativeIndex in range( -contextSpread, contextSpread + 1, 1 ):
+
+		# Ignore the output word
+		if( relativeIndex != 0 ):
+
+			# Find this input word
+			word = corpus[corpusOutputIndex + relativeIndex]
+
+			# Find the vocab index of this word
+			for i in range(0, vocabularySize, 1):
+				if( word == vocabulary[i] ):
+					inputIndex.append( i )
+					break
+
+				if( i == vocabularySize ):
+					print( "ERROR! Context word not found in vocabulary..." )
+
+	# Find the index for the output word
+	for j in range(0, vocabularySize, 1):
+		if( corpus[corpusOutputIndex] == vocabulary[j] ):
+			outputIndex = j
+
+	return [ inputIndex, outputIndex ]
+
