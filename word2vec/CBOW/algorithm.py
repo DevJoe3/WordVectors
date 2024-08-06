@@ -107,7 +107,6 @@ def updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, l
 		for j in range(0,Es,1):
 			A[j] = A[j] + W[inputIndex[i],[j]]/c
 
-#	db.set_trace()
 
 	# Calculate all overlaps
 	O = np.zeros(Vs)
@@ -204,3 +203,57 @@ def extractTrainingSample(sampleNumber, contextSpread, vocabulary, corpus):
 
 	return [ inputIndex, outputIndex ]
 
+
+def minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle ):
+
+	Vs = len(W[:,0])
+	Es = len(W[0][:])
+	
+	# Train
+	logHandle.write("Start of main function.\n")
+
+	# Find error for random initialisation
+	error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
+	resultHandle.write("Initial error: " + str(error) + "\n")
+
+	for i in range(0,trainingLength,1):
+		W = updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
+		error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
+		resultHandle.write("Step " + str(i) + " error: " + str(error) + "\n")
+		print("Error after step " + str(i) + " is: " + str(error))
+
+	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
+
+
+
+
+# Loop over corpus
+def minimiseTrainingSpace( sampleSize, contextSpread, trainingLength, vocabulary, corpus, embeddingSize, stepSize, resultHandle, logHandle ):
+
+	# Set distribution for initialisation of weight matrix
+	# Currently, this is a gaussian
+	Mean = 0
+	Variance = 5
+
+	Vs = len(vocabulary)
+	Es = embeddingSize
+
+	# Initialise weight matrix 
+	W = np.zeros(shape=(Vs,Es))
+	for i in range(0,Vs,1):
+		for j in range(0,Es,1):
+			W[i,j] = random.gauss( Mean, Variance )
+
+	for sampleNumber in range( 0, sampleSize, 1):
+
+		[ inputIndex, outputIndex ] = extractTrainingSample(sampleNumber, contextSpread, vocabulary, corpus)
+
+		print("\n\n\n")
+		print("Now updating for:\n")
+		inputWords = []
+		for j in range(0,2*contextSpread,1):
+			inputWords.append(vocabulary[inputIndex[j]])
+		print("Context words: " + str(inputWords) + "\n")
+		print("Output word is: " + str(vocabulary[outputIndex]) + "\n\n")
+
+		minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle )

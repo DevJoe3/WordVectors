@@ -9,14 +9,15 @@ import random
 import ipdb as db
 from time import time
 
-# Required custom libraries
+# Required custom algorithm libraries
 from skipGram.algorithm import findError as findErrorSG
 from skipGram.algorithm import updateWeights as updateWeightsSG
 from CBOW.algorithm import findError as findErrorCBOW
 from CBOW.algorithm import updateWeights as updateWeightsCBOW
 from CBOW.algorithm import extractTrainingSample as extractTrainingSample
+from CBOW.algorithm import minimiseTrainingSpace as minimise
 
-
+# Required custom libraries for formatting
 from fileHandling.fileHandling import loadCorpus
 from general.time import showTime
 
@@ -79,7 +80,7 @@ stepSize = 0.001
 
 contextSpread = 2
 
-sampleSize = 10000
+sampleSize = 900
 
 # Set distribution for initialisation of weight matrix
 # Currently, this is a gaussian
@@ -161,77 +162,10 @@ Es = embeddingSize
 
 
 
-# Initialise variables
+# Minimise
 ######################
 
-# Initialise weight matrix 
-W = np.zeros(shape=(Vs,Es))
-for i in range(0,Vs,1):
-	for j in range(0,Es,1):
-		W[i,j] = random.gauss( Mean, Variance )
+minimise( sampleSize, contextSpread, trainingLength, vocabulary, corpus, Es, stepSize, resultHandle, logHandle )
 
 
 
-
-def minimiseTrainingSample( W, stepSize, inputIndex, outputIndex, resultHandle, logHandle ):
-
-	Vs = len(vocabulary)
-	Es = len(W[0][:])
-
-	# Train
-	logHandle.write("Start of main function.\n")
-
-	# Find error for random initialisation
-	error = findErrorCBOW( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
-	resultHandle.write("Initial error: " + str(error) + "\n")
-
-	for i in range(0,trainingLength,1):
-		W = updateWeightsCBOW( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
-		error = findErrorCBOW( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
-		resultHandle.write("Step " + str(i) + " error: " + str(error) + "\n")
-		print("Error after step " + str(i) + " is: " + str(error))
-
-	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
-
-
-
-
-# Loop over corpus
-def minimiseTrainingSpace( sampleSize, contextSpread, vocabulary, corpus ):
-
-	for sampleNumber in range( 0, sampleSize, 1):
-
-		[ inputIndex, outputIndex ] = extractTrainingSample(sampleNumber, contextSpread, vocabulary, corpus)
-
-		print("\n\n\n")
-		print("Now updating for:\n")
-		inputWords = []
-		for j in range(0,2*contextSpread,1):
-			inputWords.append(vocabulary[inputIndex[j]])
-		print("Context words: " + str(inputWords) + "\n")
-		print("Output word is: " + str(vocabulary[outputIndex]) + "\n\n")
-
-		minimiseTrainingSample( W, stepSize, inputIndex, outputIndex, resultHandle, logHandle )
-
-minimiseTrainingSpace( sampleSize, contextSpread, vocabulary, corpus )
-
-
-
-
-
-
-
-
-### PLAN ###
-############
-a='''
-Create a function taking:
-- a training sample producing function
-	- in the CBOW case, this is a function f(sampleNumber) that returns
-	[ [inputIndices,...,...] , outputIndex ] 
-	- in my implementation, it is a function of:
-		- contextSpread
-		- vocabulary
-		- corpus
-- 
-'''
