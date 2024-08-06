@@ -7,6 +7,7 @@ import numpy as np
 from numpy import exp
 import random
 import ipdb as db
+from time import time
 
 # Required custom libraries
 from skipGram.algorithm import findError as findErrorSG
@@ -15,7 +16,11 @@ from CBOW.algorithm import findError as findErrorCBOW
 from CBOW.algorithm import updateWeights as updateWeightsCBOW
 from CBOW.algorithm import extractTrainingSample as extractTrainingSample
 
+
 from fileHandling.fileHandling import loadCorpus
+from general.time import showTime
+
+
 
 # Set log info
 ##############
@@ -25,17 +30,33 @@ resultFile = "./output/results.txt"
 open(logFile, 'w').close()
 open(resultFile, 'w').close()
 logHandle = open(logFile,"a")
+resultHandle = open(resultFile,"a")
+
+# Find current locale time
+timeString = showTime()
+print(timeString)
+
+
 logHandle.write('''
 #################################
 ##### RUNNING main.py ###########
 #################################
 \n\n
+Execution start time: 
+'''
++ timeString + 
+'''
+\n\n
 ''')
-resultHandle = open(resultFile,"a")
 resultHandle.write('''
 #################################
 ##### RUNNING main.py ###########
 #################################
+\n\n
+Execution start time: 
+'''
++ timeString + 
+'''
 \n\n
 ''')
 
@@ -48,17 +69,17 @@ vocabularySize = 1000
 
 vocabularySize = len(vocabulary)
 
+corpusSize = len(corpus)
+
 embeddingSize = 25
 
 trainingLength = 25
 
 stepSize = 0.001
 
-inputIndex = [1,2]
-
-outputIndex = 0
-
 contextSpread = 2
+
+sampleSize = 10000
 
 # Set distribution for initialisation of weight matrix
 # Currently, this is a gaussian
@@ -106,6 +127,9 @@ resultHandle.write('stepSize: ' + str(stepSize) + '\n')
 resultHandle.write('trainingLength: ' + str(trainingLength) + '\n')
 resultHandle.write('vocabularySize: ' + str(vocabularySize) + '\n')
 resultHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
+resultHandle.write('contextSpread: ' + str(contextSpread) + '\n')
+resultHandle.write('sampleSize: ' + str(sampleSize) + '\n')
+resultHandle.write('corpusSize: ' + str(corpusSize) + '\n')
 resultHandle.write('\n\n')
 resultHandle.write('''
 Results
@@ -149,21 +173,12 @@ for i in range(0,Vs,1):
 
 
 
-def minimiseTrainingSample( W, stepSize, inputIndex, outputIndex, vocabulary,):
-	# Place all code here...
-	a = 1
+def minimiseTrainingSample( W, stepSize, inputIndex, outputIndex, resultHandle, logHandle ):
 
+	Vs = len(vocabulary)
+	Es = len(W[0][:])
 
 	# Train
-	print("\n\n\n")
-	print("Now updating for:\n")
-	inputWords = []
-	for j in range(0,2*contextSpread,1):
-		inputWords.append(vocabulary[inputIndex[j]])
-	print("Context words: " + str(inputWords) + "\n")
-	print("Output word is: " + str(vocabulary[outputIndex]) + "\n\n")
-
-
 	logHandle.write("Start of main function.\n")
 
 	# Find error for random initialisation
@@ -182,15 +197,23 @@ def minimiseTrainingSample( W, stepSize, inputIndex, outputIndex, vocabulary,):
 
 
 # Loop over corpus
+def minimiseTrainingSpace( sampleSize, contextSpread, vocabulary, corpus ):
 
-for sampleNumber in range( 0, len(corpus) - contextSpread, 1):
+	for sampleNumber in range( 0, sampleSize, 1):
 
+		[ inputIndex, outputIndex ] = extractTrainingSample(sampleNumber, contextSpread, vocabulary, corpus)
 
-	[ inputIndex, outputIndex ] = extractTrainingSample(sampleNumber, contextSpread, vocabulary, corpus)
+		print("\n\n\n")
+		print("Now updating for:\n")
+		inputWords = []
+		for j in range(0,2*contextSpread,1):
+			inputWords.append(vocabulary[inputIndex[j]])
+		print("Context words: " + str(inputWords) + "\n")
+		print("Output word is: " + str(vocabulary[outputIndex]) + "\n\n")
 
-	minimiseTrainingSample()
+		minimiseTrainingSample( W, stepSize, inputIndex, outputIndex, resultHandle, logHandle )
 
-
+minimiseTrainingSpace( sampleSize, contextSpread, vocabulary, corpus )
 
 
 
