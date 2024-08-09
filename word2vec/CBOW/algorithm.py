@@ -223,7 +223,7 @@ def minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex
 		print("Error after step " + str(i) + " is: " + str(error))
 
 	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
-
+	return W
 
 
 
@@ -256,4 +256,6 @@ def minimiseTrainingSpace( sampleSize, contextSpread, trainingLength, vocabulary
 		print("Context words: " + str(inputWords) + "\n")
 		print("Output word is: " + str(vocabulary[outputIndex]) + "\n\n")
 
-		minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle )
+		W = minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle )
+
+	return W

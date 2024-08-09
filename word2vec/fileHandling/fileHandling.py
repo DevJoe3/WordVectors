@@ -13,7 +13,7 @@ def loadCorpus( inputFile, wordAmount ):
 	offset = 3
 
 	# Set the column containing the data
-	columnNumber = 3
+	columnNumber = 2
 
 	# Loop over all words
 	for i in range(0, wordAmount, 1):

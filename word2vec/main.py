@@ -10,8 +10,6 @@ import ipdb as db
 from time import time
 
 # Required custom algorithm libraries
-from skipGram.algorithm import findError as findErrorSG
-from skipGram.algorithm import updateWeights as updateWeightsSG
 from CBOW.algorithm import findError as findErrorCBOW
 from CBOW.algorithm import updateWeights as updateWeightsCBOW
 from CBOW.algorithm import extractTrainingSample as extractTrainingSample
@@ -72,15 +70,15 @@ vocabularySize = len(vocabulary)
 
 corpusSize = len(corpus)
 
-embeddingSize = 25
+embeddingSize = 10
 
-trainingLength = 25
+trainingLength = 10
 
 stepSize = 0.001
 
 contextSpread = 2
 
-sampleSize = 900
+sampleSize = 10
 
 # Set distribution for initialisation of weight matrix
 # Currently, this is a gaussian
@@ -113,6 +111,14 @@ if choice != "":
 
 	print("Use an embedding size of: ")
 	embeddingSize = int(input())
+	print("\n\n\n")
+
+	print("Use a context spread of: ")
+	contextSpread = int(input())
+	print("\n\n\n")
+
+	print("Use a sample size of: ")
+	sampleSize = int(input())
 	print("\n\n\n")
 
 
@@ -165,7 +171,19 @@ Es = embeddingSize
 # Minimise
 ######################
 
-minimise( sampleSize, contextSpread, trainingLength, vocabulary, corpus, Es, stepSize, resultHandle, logHandle )
+W = minimise( sampleSize, contextSpread, trainingLength, vocabulary, corpus, Es, stepSize, resultHandle, logHandle )
 
+# Write results to file
+wordVectorFile = "./output/wordVectors.tsv"
+open(wordVectorFile, 'w').close()
+wordVectorHandle = open(wordVectorFile,"a")
+delimiter = '\t'
 
+for i in range(0,len(vocabulary),1):
 
+	line = vocabulary[i] + delimiter
+
+	for j in range(0, Es, 1):
+		line = line + str(W[i,j]) + delimiter
+
+	wordVectorHandle.write(line + '\n')
