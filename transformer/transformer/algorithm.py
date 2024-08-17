@@ -6,6 +6,7 @@
 import numpy as np
 from numpy import exp
 import random
+import re
 import ipdb as db
 
 
@@ -165,45 +166,33 @@ def extractTrainingSample(sampleNumber, vocabulary, sentences):
 
 	input = ['']
 	wordNumber = 0
-	for i in range(0,len(fullSentence),1):
-		
-		if
-	
 
+	sentenceArray = re.split(r'\t+',fullSentence)
 
+	# Split sentence in half for input and output
+	sentenceSize = len(sentenceArray)
+	midPoint = int(np.floor(sentenceSize/2))
 
+	inputWords = sentenceArray[0:midPoint]
+	outputWords = sentenceArray[midPoint:sentenceSize]
 
+	# Loop over input words
+	for i in range(0,len(inputWords),1):
+		# Loop over vocabulary
+		for j in range(0,len(vocabulary),1):
+			if( inputWords[i] == vocabulary[j] ):
+				inputIndex.append(j)
+				break
 
+	# Loop over output words
+	for i in range(0,len(outputWords),1):
+		# Loop over vocabulary
+		for j in range(0,len(vocabulary),1):
+			if( outputWords[i] == vocabulary[j] ):
+				outputIndex.append(j)
+				break
 
-
-
-	# Ensure we start at the right place
-	corpusOutputIndex = sampleNumber + contextSpread
-
-	# Find the input indices before and after our word
-	for relativeIndex in range( -contextSpread, contextSpread + 1, 1 ):
-
-		# Ignore the output word
-		if( relativeIndex != 0 ):
-
-			# Find this input word
-			word = corpus[corpusOutputIndex + relativeIndex]
-
-			# Find the vocab index of this word
-			for i in range(0, vocabularySize, 1):
-				if( word == vocabulary[i] ):
-					inputIndex.append( i )
-					break
-
-				if( i == vocabularySize ):
-					print( "ERROR! Context word not found in vocabulary..." )
-
-	# Find the index for the output word
-	for j in range(0, vocabularySize, 1):
-		if( corpus[corpusOutputIndex] == vocabulary[j] ):
-			outputIndex = j
-
-	return [ inputIndex, outputIndex ]
+	return [inputIndex,outputIndex]
 
 
 def minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle ):
@@ -258,11 +247,117 @@ def minimiseTrainingSpace( sampleSize, trainingLength, vocabulary, sentences, st
 		print("\n\n\n")
 		print("Now updating for:\n")
 		inputWords = []
-		for j in range(0,2*contextSpread,1):
+		outputWords = []
+		for j in range(0,len(inputIndex),1):
 			inputWords.append(vocabulary[inputIndex[j]])
-		print("Context words: " + str(inputWords) + "\n")
-		print("Output word is: " + str(vocabulary[outputIndex]) + "\n\n")
+		for j in range(0,len(outputIndex),1):
+			outputWords.append(vocabulary[outputIndex[j]])
+		print("Input words: " + str(inputWords) + "\n")
+		print("Output words: " + str(outputWords) + "\n\n")
 
+		# W should be an array of weights for the entire transformer
 		W = minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle )
 
 	return W
+
+
+
+
+
+
+
+
+class weight:
+
+	# Attributes
+	input
+	output
+	updateMatrix
+	weight
+	dependencies
+	parentNumber
+	parentsRemaining
+
+	# Constructor	
+	def __init__(self):
+		# init 
+
+	# Methods
+	def findUpdateMatrix(self, futureError):
+		# Given the error gradient of all future steps: dE/dF
+		# Find the gradient of this weight: dE/dW
+		# This will be [dE/dF]*[dF/dW]
+		#
+		# Set self.updateMatrix accordingly
+		
+		# calculate here .....
+
+		self.updateMatrix = futureError
+
+	def updateWeight(self, learnRate):
+		# Use self.updateMatrix to update self.weight
+		
+		self.weight = self.weight + learnRate*self.updateMatrix
+
+	def setInput(self, input):
+		# Set the current input during a forward pass
+		
+		self.input = input
+
+	def setOutput(self, output):
+		# Set the current input during a forward pass
+		
+		self.output = output
+
+	def initialiseWeight(self, mean, variance):
+		# Initialise self.weight using mean and variance
+
+		self.weight = random.normal(mean,variance)
+
+	def attemptUpdate(self):
+		# run update function if parentsRemaining == 1
+		print 1
+
+	def addChild(self, weight):
+		# Add a weight to the dependency list
+		print 1
+
+	def addParent(self):
+		# Increment the parent count
+		self.parentCount = self.parentCount + 1
+
+
+
+
+class transformer:
+
+	# Set all weights
+	encoder = encoder(headNumber = 4, feedForwardDimension = )
+	decoder = decoder()
+
+
+class encoder:
+	attention = attention.init(headNumber)
+	feedForward = feedForward.init(dimension)
+
+class attention:
+	norm = norm.init()
+
+	headList = []
+
+	# For each head
+	head.init(QueryDim = 10, keyDim = 2, ValDim = 1)
+
+class norm:
+	
+	gain = weight.init(dim = 1)
+	offset = weight.init(dim = 1)
+	
+
+
+class head:
+	query = weight.init(queryDim)
+	key = weight.init(keyDim)
+	value = weight.init(valueDim)
+
+

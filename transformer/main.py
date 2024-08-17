@@ -180,17 +180,3 @@ Vs = vocabularySize
 # This will actually return a set of weight matrices
 W = minimise( sampleSize, trainingLength, vocabulary, sentences, stepSize, resultHandle, logHandle )
 
-# Write results to file
-wordVectorFile = "./output/wordVectors.tsv"
-open(wordVectorFile, 'w').close()
-wordVectorHandle = open(wordVectorFile,"a")
-delimiter = '\t'
-
-for i in range(0,len(vocabulary),1):
-
-	line = vocabulary[i] + delimiter
-
-	for j in range(0, Es, 1):
-		line = line + str(W[i,j]) + delimiter
-
-	wordVectorHandle.write(line + '\n')
