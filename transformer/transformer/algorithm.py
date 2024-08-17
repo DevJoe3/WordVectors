@@ -267,6 +267,10 @@ def minimiseTrainingSpace( sampleSize, trainingLength, vocabulary, sentences, st
 
 
 
+# The implementation of the base weight class
+# All possible architecture parameters are a subclass of this
+# If the parameter in question is linear, then this class may be used
+# Specifically, this class method 'findUpdateMatrix' is simply: df/dx = d(cx)/dx = c
 class weight:
 
 	# Attributes
@@ -278,9 +282,14 @@ class weight:
 	parentNumber
 	parentsRemaining
 
-	# Constructor	
-	def __init__(self):
-		# init 
+	# Constructor
+	def __init__(self, rowNum, colNum, mu = 0, sigma = 1):
+		# init
+		self.weight = np.zeros(shape=(rowNum,colNum))
+
+		for i in range(0,rowNum,1):
+			for j in range(0,colNum,1):
+				self.weight = random.gauss(mu,sigma)
 
 	# Methods
 	def findUpdateMatrix(self, futureError):
@@ -336,23 +345,38 @@ class transformer:
 	decoder = decoder()
 
 
+	def __init__(self, ):
+		
+		self.decoder= decoder()
+
+	# Build the transformer
+	def build(self):
+
+		# Start from the output, and move backwards
+		self.decoder.output
+
+
+
 class encoder:
 	attention = attention.init(headNumber)
 	feedForward = feedForward.init(dimension)
 
+class decoder:
+
+	attention
+	attentionMasked
+	feedForward
+	output = weight(
+
+	def __init__(self):
+
+		self.output = weight( outputRow, outputCol )
+		self.feedForward = feedForward()
+
 class attention:
-	norm = norm.init()
+	norm
+	heads
 
-	headList = []
-
-	# For each head
-	head.init(QueryDim = 10, keyDim = 2, ValDim = 1)
-
-class norm:
-	
-	gain = weight.init(dim = 1)
-	offset = weight.init(dim = 1)
-	
 
 
 class head:
@@ -360,4 +384,30 @@ class head:
 	key = weight.init(keyDim)
 	value = weight.init(valueDim)
 
+
+class feedForward:
+
+	norm
+	input = weightWithReLu()
+	output = weightAffine()
+
+	def __init__(self):
+		self.norm = norm()
+
+
+class weightWithReLu(weight):
+	def findUpdateMatrix():
+		updateMatrix = stuff
+
+class weightAffine(weight):
+	def findUpdateMatrix():
+		updateMatrix = stuff
+
+
+class norm(weight):
+
+
+	def findUpdateMatrix():
+
+		updateMatrix = stuff
 
