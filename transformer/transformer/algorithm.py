@@ -308,6 +308,10 @@ class weight:
 
 		self.updateMatrix = futureError
 
+	def findInputGradient(self):
+
+		self.inputGradient = 1
+
 	def updateWeight(self, learnRate):
 		# Use self.updateMatrix to update self.weight
 
@@ -436,13 +440,21 @@ class weightToError(weight):
 		self.init(rowNum, colNum)
 
 	def findUpdateMatrix(self, V, t):
-		# -I_jk * V_jt + [e^R_l * d_l]^-1 * e^R_n * I_jk * V_jn
+		# W_k = -V_tl * I_lk + [e^A_n * d_n]^-1 * V_ol * I_lk * exp( A_o )
+		#	-G_tk + C^-1 * I_lk * D_l
+		#	-G_tk + C^-1 * F_k
+
 		# Where R_i = I_ij * W_j
 		#	C_j = e^R_n * V_jn
 		#
+
 		# Write contractions implicitly
-		# -A[k] + [B]^-1 * C[j] * I[j,k]
-		# -A[k] + [B]^-1 * D[k]
+		# B_l = I_lm * W_m
+		# A_j = V_jl * B_l
+		# C = exp( A_n ) * d_n
+		# D_l = V_ol * exp( A_o )
+		# F_k = D_l * I_lk
+		# G_tk = V_tl * I_lk
 
 		# Store useful quantities
 		VrowNum = V.shape[0]
@@ -457,33 +469,99 @@ class weightToError(weight):
 		WcolNum = W.shape[1]
 
 		# Now calculate implicit quantities
-		A = np.zeros(shape=(IcolNum,1))
-		for k in range(0, IcolNum, 1):
-			for j in range(0, VrowNum, 1):
-				A[k] = I[j,k] * V[j,t]
+		B = np.zeros(shape=(IrowNum,1))
+		for l in range(0, IrowNum, 1):
+			for m in range(0, IcolNum, 1):
+				B[l,0] = I[l,m] * W[m,0]
 
-		R = np.zeros(shape=(IrowNum,1))
-		for i in range(0,IrowNum,1):
-			for j in range(0,IcolNum,1):
-				R[i,0] = R[i,0] + I[i,j] * W[0,j]
+		A = np.zeros(shape=(VrowNum,1))
+		for j in range(0, IrowNum, 1):
+			for l in range(0, VcolNum, 1):
+				A[j,0] = V[j,l] * B[l,0]
 
-		B = 0
-		for l in range(0,IrowNum,1):
-			B = B + np.exp( R[l,0] )
+		C = 0
+		for n in range(0, VrowNum, 1):
+			C = C + np.exp( A[n,0] )
 
-		C = np.zeros(shape=(VrowNum,1))
-		for j in range(0,VrowNum,1):
-			for n in range(0,IrowNum,1):
-				C[j,0] = C[j,0] + np.exp( R[n,0] ) * V[j,n]
+		D = np.zeros(shape=(1,VcolNum))
+		for l in range(0,VcolNum,1):
+			for o in range(0,VrowNum,1):
+				D[0,l] = D[0,l] + V[o,l] * np.exp( A[o,0] )
 
-		D = np.zeros(shape=(IcolNum,1))
+		F = np.zeros(shape=(1,IcolNum))
 		for k in range(0,IcolNum,1):
-			for j in range(0,IrowNum,1):
-				D[k] = D[k,0] + C[j,0] * I[j,k]
+			for l in range(0,IrowNum,1):
+				F[0,k] = F[0,k] + D[0,l] * I[l,k]
 
+		G = np.zeros(shape=(1,IcolNum))
+		for k in range(0,IcolNum,1):
+			for l in range(0,IrowNum):
+				G[0,k] = G[0,k] + V[t,l] * I[l,k]
+
+
+		self.updateMatrix = np.zeros(shape=(1,IcolNum))
 		for k in range(0,WrowNum,1):
-			self.updateMatrix[k] = -A[k,0] + B**-1 * D[k,0]
+			self.updateMatrix[0,k] = -G[0,k] + C**-1 * F[0,k]
 
+
+	def findInputGradient(self,V,t):
+		# Index expression is:
+		#	[dE/dI_lm] = -V_tl * W_m + V_sl * W_m * T_sku * exp( V_un * I_no * W_o ) * d_k * [ exp( V_pq * I_qr * W_r ) * d_p ]^-1
+		#
+
+		# Now define implicit quantities
+		#	A_q = I_qr * W_r
+		#	B_p = V_pq * A_q
+		#	C = exp( B_p ) * d_p
+		#	D_m = exp( B_m )
+		#	F_l = V_ul * D_u
+		#	G_lm = F_l * W_m
+
+		# Create abbreviation
+		I = self.input
+		W = self.weight
+
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+		WrowNum = W.shape[0]
+		WcolNum = W.shape[1]
+		VrowNum = V.shape[0]
+		VcolNum = V.shape[1]
+
+		# Calculate implicit quantities
+		A = np.zeros(shape=(IrowNum,1))
+		for q in range(0,IrowNum,1):
+			for r in range(0,IcolNum,1):
+				A[q,0] = A[q,0] + I[q,r] * W[r,0]
+
+		B = np.zeros(shape=(VrowNum,1))
+		for p in range(0,VrowNum,1):
+			for q in range(0,VcolNum,1):
+				B[p,0] = B[p,0] + V[p,q] * A[q,0]
+
+		C = 0
+		for p in range(0,VrowNum,1):
+			C = C + np.exp( B[p,0] )
+
+		D = np.zeros(shape=(VrowNum,1))
+		for m in range(0,VrowNum,1):
+			D[m,0] = np.exp( B[m,0] )
+
+		F = np.zeros(shape=(1,VcolNum))
+		for l in range(0,VcolNum,1):
+			for u in range(0,VrowNum,1):
+				F[0,l] = F[0,l] + V[u,l] * D[u,0]
+
+		G = np.zeros(shape=(VcolNum,WrowNum))
+		for l in range(0,VcolNum,1):
+			for m in range(0,WrowNum,1):
+				G[l,m] = F[0,l] * W[m,0]
+
+		# Putting everything together
+		self.inputGradient = np.zeros(shape=(VcolNum,WrowNum))
+		for l in range(0,VcolNum,1):
+			for m in range(0,WrowNum,1):
+				self.inputGradient[l,m] = -V[t,l] * W[m,0] + F[0,m] * C**-1
 
 
 
@@ -492,8 +570,11 @@ class bias(weight):
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum,colNum)
 
-	def findUpdateMatrix():
-		print(1)
+	def findUpdateMatrix(self,outputGrad):
+		self.updateMatrix = outputGrad
+
+	def findInputGradient(self,outputGrad):
+		self.inputGradient = outputGrad
 
 	def updateChildren():
 		# Derive the unique gradient relating
@@ -509,6 +590,73 @@ class gain(weight):
 
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum,colNum)
+
+	def findUpdateMatrix(self, outputGrad):
+
+		I = self.input[0]
+		J = self.input[1]
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+		S = self.variance
+		mu = self.mean
+
+		self.updateMatrix = np.zeros(shape=(IrowNum,IcolNum))
+		for i in range(0,IrowNum,1):
+			for j in range(0,IcolNum,1):
+				self.updateMatrix[i,j] = S[i,j]**-1 * I[i,j] * outputGrad[i,j]
+
+
+	def setInput(self,I,J):
+		self.input = [I,J]
+
+
+	def findMean(self):
+		# Mean is:
+		#	M_ij = (1/d) * [ I_ik + J_ik ] * d_k * d_j
+		# Where d is the number of dimensions of I - that is, the col number
+
+		I = self.input[0]
+		J = self.input[1]
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+		d = IcolNum
+
+		sums = np.zeros(shape=(IrowNum,1))
+		means = np.zeros(shape=(IrowNum,1))
+		for i in range(0,IrowNum,1):
+			for k in range(0,IcolNum,1):
+				sums[i,0] = sums[i,0] + ( I[i,k] + J[i,k] )
+			means[i,0] = 1/d * sums[i,0]
+
+		self.mean = np.zeros(shape=(IrowNum,IcolNum))
+		for i in range(0,IrowNum,1):
+			for j in range(0,IcolNum,1):
+				self.mean[i,j] = means[i,0]
+
+	def findVariance(self):
+		# Variance is:
+		#	[ (1/d) * [ I_ik + J_ik - mu_ik ]^2 * d_k ]^(1/2) * d_j
+
+
+		I = self.input[0]
+		J = self.input[1]
+		mu = self.mean
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+		d = IcolNum
+
+		sums = np.zeros(shape=(IrowNum,1))
+		vars = np.zeros(shape=(IrowNum,1))
+		for i in range(0,IrowNum,1):
+			for k in range(0,IcolNum,1):
+				sums[i,0] = sums[i,0] + ( I[i,k] + J[i,k] - mu[i,k] )**2
+			vars[i,0] = (1/d * sums[i,0])**(1/2)
+
+		self.variance = np.zeros(shape=(IrowNum,IcolNum))
+		for i in range(0,IrowNum,1):
+			for j in range(0,IcolNum,1):
+				self.variance[i,j] = vars[i,0]
+
 
 
 class biasReLu(weight):
