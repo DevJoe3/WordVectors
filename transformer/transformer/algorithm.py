@@ -439,6 +439,52 @@ class weightToError(weight):
 	def __init__(self, rowNum = 5, colNum = 1):
 		self.init(rowNum, colNum)
 
+	def setInput(self,I):
+		self.input = I
+
+	def findError(self):
+		self.error = np.exp(-self.output)
+
+	def findOutput(self,V,t):
+		# Output is the error:
+		#	E = -A_t + log( exp( A_j ) * d_j )
+		# Where:
+		#	A_j = V_jl * I_lm * W_m
+		#	    = V_jl * B_l
+		#	B_l = I_lm * W_m
+		#	  L = exp( A_j ) * d_j
+		# And:
+		#	d_j = vector of ones
+
+		# Define abbreviations
+		I = self.input
+		W = self.weight
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+		WrowNum = W.shape[0]
+		WcolNum = W.shape[1]
+		VrowNum = V.shape[0]
+		VcolNum = V.shape[1]
+
+		B = np.zeros(shape=(IrowNum,1))
+		for l in range(0,IrowNum,1):
+			for m in range(0,IcolNum,1):
+				B[l,0] = B[l,0] + I[l,m] * W[m,0]
+
+		A = np.zeros(shape=(VrowNum,1))
+		for j in range(0,VrowNum,1):
+			for l in range(0,IrowNum,1):
+				A[j,0] = A[j,0] + V[j,l] * B[l,0]
+
+		L = 0
+		for j in range(0,VrowNum,1):
+			L = L + np.exp( A[j,0] )
+
+		E = -A[t,0] + np.log(L)
+
+		self.output = E
+
+
 	def findUpdateMatrix(self, V, t):
 		# W_k = -V_tl * I_lk + [e^A_n * d_n]^-1 * V_ol * I_lk * exp( A_o )
 		#	-G_tk + C^-1 * I_lk * D_l
@@ -606,9 +652,49 @@ class gain(weight):
 				self.updateMatrix[i,j] = S[i,j]**-1 * I[i,j] * outputGrad[i,j]
 
 
+	def findInputGradient(self, outputGradient):
+		# The input gradient equation is:
+		#	A_st + B_st + C_st
+		# Where:
+		#	A_st = (1/d) * [I_st + J_st + mu_st] * sum_i(E'_si * G_si * [S^-3]_si * -[I_st + J_st + mu_st])
+		#	B_st = E'_st * G_st * [S^-1]_st
+		#	C_st = (1/d) * d_t * sum_i(E'_si * G_si * [S^-1]_si)
+		# And:
+		#	E' = outputGradient = dE/dO_kl
+		#	S = variance
+		#	d_k = vector of ones
+
+		# Set abbreviations
+		I = self.input[0]
+		J = self.input[1]
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+		
+		G = self.weight
+		S = self.variance
+		mu = self.mean
+		d = IcolNum
+		OG = outputGradient
+
+		# NOTE:
+		# In my implementation, mean and variance are defined as the sum over
+		# the columns of this input matrices.
+		# As such, the dimension value, d, is the number of columns of the input
+
+		# Now calculate quantities
+		self.inputGradient = np.zeros(shape=(IrowNum,IcolNum))
+		A = 0
+		B = 0
+		for s in range(0,IrowNum,1):
+			for t in range(0,IcolNum,1):
+				C = OG[s,t] * G[s,t] * S[s,t]**(-1)
+				for i in range(0,IcolNum,1):
+					A = A + (1/d) * (I[s,t] + J[s,t] - mu[s,t]) * OG[s,i] * G[s,i] * S[s,i]**(-3) * (mu[s,i] - I[s,i] - J[s,i])
+					B = B + (1/d) * OG[s,i] * G[s,i] * S[s,i]**(-1)
+				self.inputGradient[s,t] = A + B + C
+
 	def setInput(self,I,J):
 		self.input = [I,J]
-
 
 	def findMean(self):
 		# Mean is:
