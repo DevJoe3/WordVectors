@@ -199,7 +199,7 @@ def minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex
 
 	Vs = len(W[:,0])
 	Es = len(W[0][:])
-	
+
 	# Train
 	logHandle.write("Start of main function.\n")
 
@@ -215,6 +215,8 @@ def minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex
 
 	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
 	return W
+
+
 
 
 
@@ -481,7 +483,6 @@ class weightToError(weight):
 			L = L + np.exp( A[j,0] )
 
 		E = -A[t,0] + np.log(L)
-
 		self.output = E
 
 
@@ -616,6 +617,21 @@ class bias(weight):
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum,colNum)
 
+	def findOutput(self):
+		# Output is:
+		# 	O_kl = I_kl + B_kl
+
+		# Set abbreviations
+		I = self.input
+		B = self.weight
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+
+		self.output = np.zeros(shape=(IrowNum,IcolNum))
+		for k in range(0,IrowNum,1):
+			for l in range(0,IcolNum,1):
+				self.output[k,l] = I[k,l] + B[k,l]
+
 	def findUpdateMatrix(self,outputGrad):
 		self.updateMatrix = outputGrad
 
@@ -636,6 +652,31 @@ class gain(weight):
 
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum,colNum)
+
+	def findOutput(self):
+		# Output is:
+		#	O_kl = G_kl * [S_kl]^-1 * (I_kl + J_kl - mu_kl)
+		# Where:
+		#	G_kl = weight
+		#	S = variance
+		#	mu = mean
+
+		# Set abbreviations
+		I = self.input[0]
+		J = self.input[1]
+		G = self.weight
+		S = self.variance
+		mu = self.mean
+		
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+
+		# Calculate
+		self.output = np.zeros(shape=(IrowNum,IcolNum))
+		for k in range(0,IrowNum,1):
+			for l in range(0,IcolNum,1):
+				self.output[k,l] = G[k,l] * S[k,l]**(-1) * (I[k,l] + J[k,l] - mu[k,l])
+		
 
 	def findUpdateMatrix(self, outputGrad):
 
