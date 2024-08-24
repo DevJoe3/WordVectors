@@ -195,17 +195,40 @@ def extractTrainingSample(sampleNumber, vocabulary, sentences):
 	return [inputIndex,outputIndex]
 
 
-def minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle ):
-
-	Vs = len(W[:,0])
-	Es = len(W[0][:])
+# Inputs:
+#	T = a transformer object
+#	V = the vocabulary matrix
+#	inputIndex = an array of input indices - one index for each word in the input sentence
+#	outputIndex = the target output index
+#		NOTE: indices are a words position in the vocabulary V
+#	stepSize = the learning rate
+#	trainingLength = how many steps to perform with the provided input and output pair
+#	result/logHandle = handles to result and log files
+#
+def minimiseTrainingSample( T, V, inputIndex, outputIndex, stepSize, trainingLength, resultHandle, logHandle ):
 
 	# Train
-	logHandle.write("Start of main function.\n")
+	logHandle.write("Start of training sample minimisation.\n")
 
 	# Find error for random initialisation
-	error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
-	resultHandle.write("Initial error: " + str(error) + "\n")
+#	error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
+#	resultHandle.write("Initial error: " + str(error) + "\n")
+
+	# Define abbreviations
+	n = len(inputIndex)
+	Vs = V.shape[0]
+	d = V.shape[1]
+	t = outputIndex
+
+	# Construct input matrix
+	I = np.zeros(shape=(d,n))
+	for i in range(0,n,1):
+		I[:,i] = V[inputIndex[i]]
+
+
+	# Forward pass
+	T = forwardPass(T,I,V,t)
+	db.set_trace()
 
 	for i in range(0,trainingLength,1):
 		W = updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
@@ -805,3 +828,119 @@ class key(weight):
 class value(weight):
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum, colNum)
+
+
+
+def main():
+	trans = algorithm.transformer()
+
+
+	# For testing, I assume:
+	#	word embedding dimension = 10
+	#	vocab size = 100
+	# 	sentence length =5
+	vocabSize = 100
+	wordDimension = 10
+	sentenceLength = 5
+
+	# Create abbreviations
+	d = wordDimension
+	Vs = vocabSize
+	L = sentenceLength
+
+	V = initMat(Vs,d)
+	I = initMat(d,L)
+	W = initMat(L,1)
+	inputMatrix = I	
+	t = 1
+
+	# Initialise Weights
+	trans.decoder.output.init(L,1)
+	trans.decoder.feedForward.norm.bias.init(d,L)
+	trans.decoder.feedForward.norm.gain.init(d,L)
+
+	# Perform Forward Pass
+	[trans,error] = forwardPass(trans, inputMatrix, V, t)
+
+	print("Error is: " + str(error))
+
+
+
+	db.set_trace()
+
+
+
+
+def initMat(row,col):
+
+	M = np.zeros(shape=(row,col))
+	for i in range(0,row,1):
+		for j in range(0,col,1):
+			M[i,j] = random.gauss(1,1)
+	return M
+
+
+# This function executes a forward pass of a transformer
+# Args are:
+#	T = a transformer object
+#	I = an input matrix of shape [nxd]
+#	V = the vocabulary - of shape [vxd]
+#	t = the target output index in the vocabulary
+#	where:
+#		n = number of words in a sentence
+#		d = dimension of the word embedding
+#		v = the number of words in the vocabulary
+
+def backPropagate(T,steps,stepSize):
+
+	# Output
+	T.decoder.output.findUpdateMatrix(V,1)
+	T.decoder.output.findInputGradient(V,1)
+
+	# FF Norm Bias
+	O = T.decoder.output.inputGradient
+	T.decoder.feedForward.norm.bias.setInput(I)
+	T.decoder.feedForward.norm.bias.findUpdateMatrix(O)
+	T.decoder.feedForward.norm.bias.findInputGradient(O)
+
+	# FF Norm Gain
+	O = T.decoder.feedForward.norm.bias.inputGradient
+	T.decoder.feedForward.norm.gain.setInput(I,I)
+	T.decoder.feedForward.norm.gain.findMean()
+	T.decoder.feedForward.norm.gain.findVariance()
+	T.decoder.feedForward.norm.gain.findUpdateMatrix(O)
+	T.decoder.feedForward.norm.gain.findInputGradient(O)
+
+
+
+# A function to execute a forward pass on a transformer
+# Inputs are:
+#	T = a transformer object
+#	I = an input matrix of shape [nxd] - one vector for each word in the sentence
+#	V = the vocabulary matrix
+#	t = the index of the target word
+# Where:
+#	n = number of words in the sentence
+#	d = the dimension of the word embeddings
+# Outputs:
+#	returns a transformer object
+def forwardPass(T,I,V,t):
+	db.set_trace()
+	T.decoder.feedForward.norm.gain.setInput(I,I)
+	T.decoder.feedForward.norm.gain.findMean()
+	T.decoder.feedForward.norm.gain.findVariance()
+	T.decoder.feedForward.norm.gain.findOutput()
+
+	I = T.decoder.feedForward.norm.gain.output
+	T.decoder.feedForward.norm.bias.setInput(I)
+	T.decoder.feedForward.norm.bias.findOutput()
+
+	I = T.decoder.feedForward.norm.bias.output
+	T.decoder.output.setInput(I)
+	T.decoder.output.findOutput(V,t)
+	T.decoder.output.findError()
+
+	E = T.decoder.output.error
+
+	return T
+

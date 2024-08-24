@@ -1,5 +1,6 @@
 import re
 import ipdb as db
+import numpy as np
 
 # Return an array of words
 def loadCorpus( inputFile, wordAmount ):
@@ -68,3 +69,41 @@ def corpusToSentences( corpus, delimiter ):
 
 
 
+
+# Return an array of words
+def loadVocabularyMatrix( inputFile, wordAmount, dimension ):
+	file = open(inputFile)
+
+	# Set abbreviations
+	d = dimension
+	n = wordAmount
+
+	# Initialise array for storage
+	vocabMatrix = np.zeros(shape=(n,d))
+
+	# Set offset for column headings
+	colOffset = 0
+
+	# Set offset for row headings
+	rowOffset = 1
+
+	# Loop over all words
+	for i in range(0, n, 1):
+
+		# Grab the current line
+		line = file.readlines(1)
+
+		# Do nothing until offset reached
+		if( i >= colOffset):
+
+			# Split the current line on tabs (\t)
+			lineColumns = re.split(r'\t+',line[0])
+
+			# Loop over each dimension of the current word
+			for j in range(0,d,1):
+
+				# Append to the vocabMatrix
+				vocabMatrix[i,j] = lineColumns[j+rowOffset]
+
+	file.close()
+	return vocabMatrix
