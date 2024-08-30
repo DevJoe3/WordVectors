@@ -228,8 +228,7 @@ def minimiseTrainingSample( T, V, inputIndex, outputIndex, stepSize, trainingLen
 
 	# Forward pass
 	T = forwardPass(T,I,V,t)
-	db.set_trace()
-
+	
 	for i in range(0,trainingLength,1):
 		W = updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
 		error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
@@ -491,6 +490,8 @@ class weightToError(weight):
 		VrowNum = V.shape[0]
 		VcolNum = V.shape[1]
 
+		db.set_trace()
+
 		B = np.zeros(shape=(IrowNum,1))
 		for l in range(0,IrowNum,1):
 			for m in range(0,IcolNum,1):
@@ -637,7 +638,7 @@ class weightToError(weight):
 
 class bias(weight):
 
-	def __init__(self, rowNum = 5, colNum = 5):
+	def __init__(self, rowNum = 5, colNum = 1):
 		self.init(rowNum,colNum)
 
 	def findOutput(self):
@@ -656,7 +657,16 @@ class bias(weight):
 				self.output[k,l] = I[k,l] + B[k,l]
 
 	def findUpdateMatrix(self,outputGrad):
-		self.updateMatrix = outputGrad
+		
+		# Set abbreviations
+		OG = outputGrad
+		OGrowNum = OG.shape[0]
+		OGcolNum = OG.shape[1]
+
+		self.updateMatrix = np.zeros(shape=(OGrowNum,OGcolNum))
+		for i in range(0,OGrowNum,1):
+			for j in range(0,OGcolNum,1):
+				self.updateMatrix[i,j] = OG[i,j]
 
 	def findInputGradient(self,outputGrad):
 		self.inputGradient = outputGrad
@@ -673,7 +683,7 @@ class bias(weight):
 
 class gain(weight):
 
-	def __init__(self, rowNum = 5, colNum = 5):
+	def __init__(self, rowNum = 5, colNum = 1):
 		self.init(rowNum,colNum)
 
 	def findOutput(self):
@@ -713,7 +723,7 @@ class gain(weight):
 		self.updateMatrix = np.zeros(shape=(IrowNum,IcolNum))
 		for i in range(0,IrowNum,1):
 			for j in range(0,IcolNum,1):
-				self.updateMatrix[i,j] = S[i,j]**-1 * I[i,j] * outputGrad[i,j]
+				self.updateMatrix[i,j] = self.updateMatrix[i,j] + S[i,j]**-1 * I[i,j] * outputGrad[i,j]
 
 
 	def findInputGradient(self, outputGradient):
@@ -754,7 +764,7 @@ class gain(weight):
 				C = OG[s,t] * G[s,t] * S[s,t]**(-1)
 				for i in range(0,IcolNum,1):
 					A = A + (1/d) * (I[s,t] + J[s,t] - mu[s,t]) * OG[s,i] * G[s,i] * S[s,i]**(-3) * (mu[s,i] - I[s,i] - J[s,i])
-					B = B + (1/d) * OG[s,i] * G[s,i] * S[s,i]**(-1)
+					B = B + (1/d) * OG[s,i] * G[s,t] * S[s,i]**(-1)
 				self.inputGradient[s,t] = A + B + C
 
 	def setInput(self,I,J):
@@ -866,8 +876,7 @@ def main():
 
 
 
-	db.set_trace()
-
+	
 
 
 
@@ -925,7 +934,6 @@ def backPropagate(T,steps,stepSize):
 # Outputs:
 #	returns a transformer object
 def forwardPass(T,I,V,t):
-	db.set_trace()
 	T.decoder.feedForward.norm.gain.setInput(I,I)
 	T.decoder.feedForward.norm.gain.findMean()
 	T.decoder.feedForward.norm.gain.findVariance()
