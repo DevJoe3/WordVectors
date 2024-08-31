@@ -80,6 +80,7 @@ def loadVocabularyMatrix( inputFile, wordAmount, dimension ):
 
 	# Initialise array for storage
 	vocabMatrix = np.zeros(shape=(n,d))
+	vocabulary = []
 
 	# Set offset for column headings
 	colOffset = 0
@@ -99,11 +100,16 @@ def loadVocabularyMatrix( inputFile, wordAmount, dimension ):
 			# Split the current line on tabs (\t)
 			lineColumns = re.split(r'\t+',line[0])
 
+			# Store the current word
+			vocabulary.append( lineColumns[0] )
+
 			# Loop over each dimension of the current word
 			for j in range(0,d,1):
 
 				# Append to the vocabMatrix
 				vocabMatrix[i,j] = lineColumns[j+rowOffset]
 
+
+
 	file.close()
-	return vocabMatrix
+	return [vocabMatrix, vocabulary]

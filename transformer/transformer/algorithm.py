@@ -153,14 +153,28 @@ def updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, l
 
 # Return a unique input-output training pair for a given sampleNumber
 # Returned values are the indices of the words in the 'vocabulary'
-def extractTrainingSample(sampleNumber, vocabulary, sentences):
+#
+# Specifically, for sampleNumber 0, the output will be:
+#	["<START>","<PAD>","<PAD>",.....]
+# for sampleNumber 1, the output will be:
+#	["Word1","<PAD>","<PAD>",.......]
+# for sampleNumber 2:
+#	["Word1","Word2","<PAD>",.......]
+# And so on. For sampleNumber equal to the inputLength, the output will be:
+#	["Word1","Word2","Word2",.....,"FinalWord",".","<END>","<PAD>","<PAD>"]
+
+def extractTrainingSample(sampleNumber, vocabulary, sentences, inputLength):
+
+	# Convert sample number to the i'th index of the j'th sentence
+	sentenceNumber = int(np.floor(sampleNumber/(inputLength)))
+	sentencePosition = sampleNumber%(inputLength)
 
 	inputIndex = []
 	outputIndex = []
 
 	vocabularySize = len(vocabulary)
 
-	fullSentence = sentences[sampleNumber]
+	fullSentence = sentences[sentenceNumber]
 
 	delimiter = '\t'
 
@@ -170,11 +184,31 @@ def extractTrainingSample(sampleNumber, vocabulary, sentences):
 	sentenceArray = re.split(r'\t+',fullSentence)
 
 	# Split sentence in half for input and output
-	sentenceSize = len(sentenceArray)
-	midPoint = int(np.floor(sentenceSize/2))
+#	sentenceSize = len(sentenceArray)
+#	midPoint = int(np.floor(sentenceSize/2))
 
-	inputWords = sentenceArray[0:midPoint]
-	outputWords = sentenceArray[midPoint:sentenceSize]
+#	inputWords = sentenceArray[0:midPoint]
+#	outputWords = sentenceArray[midPoint:sentenceSize]
+
+	# Limit the max size of a sentence
+	# Begin by padding the array
+	sentenceLength = len(sentenceArray)
+	for i in range(sentenceLength,inputLength,1):
+		sentenceArray.append('<PAD>')
+	# Next, truncate down to the limit
+	sentenceArray = sentenceArray[0:inputLength]
+
+	# Begin by padding the inputWords
+	inputWords = ['<START>']
+	for i in range(1,inputLength,1):
+		inputWords.append('<PAD>')
+
+	# Replace words up to our current position
+	for i in range(0,sentencePosition,1):
+		inputWords[i] = sentenceArray[i]
+
+	# Set the output word
+	outputWords = [sentenceArray[ sentencePosition ]]
 
 	# Loop over input words
 	for i in range(0,len(inputWords),1):
@@ -202,10 +236,10 @@ def extractTrainingSample(sampleNumber, vocabulary, sentences):
 #	outputIndex = the target output index
 #		NOTE: indices are a words position in the vocabulary V
 #	stepSize = the learning rate
-#	trainingLength = how many steps to perform with the provided input and output pair
+#	steps = how many steps to perform with the provided input and output pair
 #	result/logHandle = handles to result and log files
 #
-def minimiseTrainingSample( T, V, inputIndex, outputIndex, stepSize, trainingLength, resultHandle, logHandle ):
+def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resultHandle, logHandle ):
 
 	# Train
 	logHandle.write("Start of training sample minimisation.\n")
@@ -228,15 +262,18 @@ def minimiseTrainingSample( T, V, inputIndex, outputIndex, stepSize, trainingLen
 
 	# Forward pass
 	T = forwardPass(T,I,V,t)
-	
-	for i in range(0,trainingLength,1):
-		W = updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
-		error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
-		resultHandle.write("Step " + str(i) + " error: " + str(error) + "\n")
+
+	for i in range(0,steps,1):
+		backPropagate(T,V,stepSize)
+
+		error = T.decoder.output.error
+		#W = updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
+		#error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
+		#resultHandle.write("Step " + str(i) + " error: " + str(error) + "\n")
 		print("Error after step " + str(i) + " is: " + str(error))
 
 	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
-	return W
+	return T
 
 
 
@@ -283,6 +320,134 @@ def minimiseTrainingSpace( sampleSize, trainingLength, vocabulary, sentences, st
 		W = minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle )
 
 	return W
+
+
+def main():
+	trans = algorithm.transformer()
+
+	# For testing, I assume:
+	#	word embedding dimension = 10
+	#	vocab size = 100
+	# 	sentence length =5
+	vocabSize = 100
+	wordDimension = 10
+	sentenceLength = 5
+
+	# Create abbreviations
+	d = wordDimension
+	Vs = vocabSize
+	L = sentenceLength
+
+	V = initMat(Vs,d)
+	I = initMat(d,L)
+	W = initMat(L,1)
+	inputMatrix = I	
+	t = 1
+
+	# Initialise Weights
+	trans.decoder.output.init(L,1)
+	trans.decoder.feedForward.norm.bias.init(d,L)
+	trans.decoder.feedForward.norm.gain.init(d,L)
+
+	# Perform Forward Pass
+	[trans,error] = forwardPass(trans, inputMatrix, V, t)
+
+	print("Error is: " + str(error))
+
+
+
+def initMat(row,col):
+
+	M = np.zeros(shape=(row,col))
+	for i in range(0,row,1):
+		for j in range(0,col,1):
+			M[i,j] = random.gauss(1,1)
+	return M
+
+
+# A function to backpropagate and update transformer weights
+#
+# Inputs are:
+#	T = a transformer object
+#	V = a vocabulary embedding of shape [nxd]
+#	stepSize = the step size (a.k.a learning rate) of the update
+# Where:
+#	n = the number of words in the vocabulary
+#	d = the word embedding dimension
+# NOTES:
+# The steps executed iteratively are:
+#	1) find update matrix, passing in the output gradient
+#	2) find input  gradient
+#	3) store this input as O, the output of the next layer
+#	4) repeat (1-3) for the next layer, etc.
+#
+#	Finally, 5) update all weights
+def backPropagate(T,V,stepSize):
+
+	# FIND UPDATE MATRICES #
+	########################
+
+	# Output
+	T.decoder.output.findUpdateMatrix(V,1)
+	T.decoder.output.findInputGradient(V,1)
+
+	# FF Norm Bias
+	O = T.decoder.output.inputGradient
+	T.decoder.feedForward.norm.bias.findUpdateMatrix(O)
+	T.decoder.feedForward.norm.bias.findInputGradient(O)
+
+	# FF Norm Gain
+	O = T.decoder.feedForward.norm.bias.inputGradient
+	T.decoder.feedForward.norm.gain.findMean()
+	T.decoder.feedForward.norm.gain.findVariance()
+	T.decoder.feedForward.norm.gain.findUpdateMatrix(O)
+	T.decoder.feedForward.norm.gain.findInputGradient(O)
+
+
+
+	# UPDATE WEIGHTS #
+	##################
+
+	# Output
+	T.decoder.output.updateWeight(stepSize)
+
+	# FF Norm Bias
+	T.decoder.feedForward.norm.bias.updateWeight(stepSize)
+
+	# FF Norm Gain
+	T.decoder.feedForward.norm.gain.updateWeight(stepSize)
+
+
+
+# A function to execute a forward pass on a transformer
+# Inputs are:
+#	T = a transformer object
+#	I = an input matrix of shape [nxd] - one vector for each word in the sentence
+#	V = the vocabulary matrix
+#	t = the index of the target word
+# Where:
+#	n = number of words in the sentence
+#	d = the dimension of the word embeddings
+# Outputs:
+#	returns a transformer object
+def forwardPass(T,I,V,t):
+	T.decoder.feedForward.norm.gain.setInput(I,I)
+	T.decoder.feedForward.norm.gain.findMean()
+	T.decoder.feedForward.norm.gain.findVariance()
+	T.decoder.feedForward.norm.gain.findOutput()
+
+	I = T.decoder.feedForward.norm.gain.output
+	T.decoder.feedForward.norm.bias.setInput(I)
+	T.decoder.feedForward.norm.bias.findOutput()
+
+	I = T.decoder.feedForward.norm.bias.output
+	T.decoder.output.setInput(I)
+	T.decoder.output.findOutput(V,t)
+	T.decoder.output.findError()
+
+	E = T.decoder.output.error
+
+	return T
 
 
 
@@ -338,8 +503,15 @@ class weight:
 
 	def updateWeight(self, learnRate):
 		# Use self.updateMatrix to update self.weight
-
-		self.weight = self.weight + learnRate*self.updateMatrix
+	
+		# Define abbreviations
+		WrowNum = self.weight.shape[0]
+		WcolNum = self.weight.shape[1]
+	
+		# Update
+		for i in range(0,WrowNum,1):
+			for j in range(0,WcolNum,1):
+				self.weight[i,j] = self.weight[i,j] + learnRate*self.updateMatrix[i,j]
 
 	def setInput(self, input):
 		# Set the current input during a forward pass
@@ -490,8 +662,6 @@ class weightToError(weight):
 		VrowNum = V.shape[0]
 		VcolNum = V.shape[1]
 
-		db.set_trace()
-
 		B = np.zeros(shape=(IrowNum,1))
 		for l in range(0,IrowNum,1):
 			for m in range(0,IcolNum,1):
@@ -570,9 +740,9 @@ class weightToError(weight):
 				G[0,k] = G[0,k] + V[t,l] * I[l,k]
 
 
-		self.updateMatrix = np.zeros(shape=(1,IcolNum))
+		self.updateMatrix = np.zeros(shape=(WrowNum,1))
 		for k in range(0,WrowNum,1):
-			self.updateMatrix[0,k] = -G[0,k] + C**-1 * F[0,k]
+			self.updateMatrix[k,0] = -G[0,k] + C**-1 * F[0,k]
 
 
 	def findInputGradient(self,V,t):
@@ -632,7 +802,7 @@ class weightToError(weight):
 		self.inputGradient = np.zeros(shape=(VcolNum,WrowNum))
 		for l in range(0,VcolNum,1):
 			for m in range(0,WrowNum,1):
-				self.inputGradient[l,m] = -V[t,l] * W[m,0] + F[0,m] * C**-1
+				self.inputGradient[l,m] = -V[t,l] * W[m,0] + F[0,l] * C**-1
 
 
 
@@ -839,116 +1009,4 @@ class value(weight):
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum, colNum)
 
-
-
-def main():
-	trans = algorithm.transformer()
-
-
-	# For testing, I assume:
-	#	word embedding dimension = 10
-	#	vocab size = 100
-	# 	sentence length =5
-	vocabSize = 100
-	wordDimension = 10
-	sentenceLength = 5
-
-	# Create abbreviations
-	d = wordDimension
-	Vs = vocabSize
-	L = sentenceLength
-
-	V = initMat(Vs,d)
-	I = initMat(d,L)
-	W = initMat(L,1)
-	inputMatrix = I	
-	t = 1
-
-	# Initialise Weights
-	trans.decoder.output.init(L,1)
-	trans.decoder.feedForward.norm.bias.init(d,L)
-	trans.decoder.feedForward.norm.gain.init(d,L)
-
-	# Perform Forward Pass
-	[trans,error] = forwardPass(trans, inputMatrix, V, t)
-
-	print("Error is: " + str(error))
-
-
-
-	
-
-
-
-def initMat(row,col):
-
-	M = np.zeros(shape=(row,col))
-	for i in range(0,row,1):
-		for j in range(0,col,1):
-			M[i,j] = random.gauss(1,1)
-	return M
-
-
-# This function executes a forward pass of a transformer
-# Args are:
-#	T = a transformer object
-#	I = an input matrix of shape [nxd]
-#	V = the vocabulary - of shape [vxd]
-#	t = the target output index in the vocabulary
-#	where:
-#		n = number of words in a sentence
-#		d = dimension of the word embedding
-#		v = the number of words in the vocabulary
-
-def backPropagate(T,steps,stepSize):
-
-	# Output
-	T.decoder.output.findUpdateMatrix(V,1)
-	T.decoder.output.findInputGradient(V,1)
-
-	# FF Norm Bias
-	O = T.decoder.output.inputGradient
-	T.decoder.feedForward.norm.bias.setInput(I)
-	T.decoder.feedForward.norm.bias.findUpdateMatrix(O)
-	T.decoder.feedForward.norm.bias.findInputGradient(O)
-
-	# FF Norm Gain
-	O = T.decoder.feedForward.norm.bias.inputGradient
-	T.decoder.feedForward.norm.gain.setInput(I,I)
-	T.decoder.feedForward.norm.gain.findMean()
-	T.decoder.feedForward.norm.gain.findVariance()
-	T.decoder.feedForward.norm.gain.findUpdateMatrix(O)
-	T.decoder.feedForward.norm.gain.findInputGradient(O)
-
-
-
-# A function to execute a forward pass on a transformer
-# Inputs are:
-#	T = a transformer object
-#	I = an input matrix of shape [nxd] - one vector for each word in the sentence
-#	V = the vocabulary matrix
-#	t = the index of the target word
-# Where:
-#	n = number of words in the sentence
-#	d = the dimension of the word embeddings
-# Outputs:
-#	returns a transformer object
-def forwardPass(T,I,V,t):
-	T.decoder.feedForward.norm.gain.setInput(I,I)
-	T.decoder.feedForward.norm.gain.findMean()
-	T.decoder.feedForward.norm.gain.findVariance()
-	T.decoder.feedForward.norm.gain.findOutput()
-
-	I = T.decoder.feedForward.norm.gain.output
-	T.decoder.feedForward.norm.bias.setInput(I)
-	T.decoder.feedForward.norm.bias.findOutput()
-
-	I = T.decoder.feedForward.norm.bias.output
-	T.decoder.output.setInput(I)
-	T.decoder.output.findOutput(V,t)
-	T.decoder.output.findError()
-
-	E = T.decoder.output.error
-
-	return T
 

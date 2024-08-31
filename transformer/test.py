@@ -79,16 +79,18 @@ vocabularySize = len(vocabulary)
 corpusSize = len(corpus)
 
 embeddingSize = 2
-vocabularyMatrix = loadVocabularyMatrix('./input/vocabMatrix.tsv',vocabularySize,embeddingSize)
+[vocabularyMatrix, vocabulary] = loadVocabularyMatrix('./input/vocabMatrix.tsv',vocabularySize,embeddingSize)
 
 # Convert an array of corpus text to an array of sentences
 # Each sentence has words separated by the delimiter
 delimiter = '\t'
 sentences = corpusToSentences(corpus, delimiter)
 
-trainingLength = 10
+trainingLength = 1
 
-stepSize = 0.001
+steps = 10000
+
+stepSize = 10
 
 sampleSize = 10
 
@@ -182,10 +184,10 @@ trans = algorithm.transformer()
 #	word embedding dimension = 10
 #	vocab size = 100
 # 	sentence length =5
-sentenceLength = 5
+inputLength = 5
 
 # Create abbreviations
-L = sentenceLength
+L = inputLength
 
 # Initialise Weights
 trans.decoder.output.init(L,1)
@@ -194,16 +196,16 @@ trans.decoder.feedForward.norm.gain.init(d,L)
 
 # Perform Forward Pass
 
-sampleNumber = 1
-[inputIndex,outputIndex] = extractTrainingSample(sampleNumber,vocabulary,sentences)
+sampleNumber = 3
+[inputIndex,outputIndex] = extractTrainingSample(sampleNumber,vocabulary,sentences,inputLength)
 
 outputIndex = outputIndex[0]
-T = minimiseTrainingSample(trans,VM,inputIndex,outputIndex,stepSize,trainingLength,resultHandle,logHandle)
+T = minimiseTrainingSample(trans,VM,inputIndex,outputIndex,steps,stepSize,resultHandle,logHandle)
 
 
 
 #	[trans,error] = forwardPass(trans, inputMatrix, V, t)
-
+error = T.decoder.output.error
 print("Error is: " + str(error))
 
 
@@ -222,8 +224,8 @@ print("Error is: " + str(error))
 
 def main():
 
-	db.set_trace()
-
+	#db.set_trace()
+	a = 1
 
 
 
