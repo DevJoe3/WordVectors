@@ -16,7 +16,7 @@ def loadCorpus( inputFile, wordAmount ):
 	columnNumber = 2
 
 	# Loop over all words
-	for i in range(0, wordAmount, 1):
+	for i in range(0, wordAmount + offset, 1):
 
 		# Grab the current line
 		line = file.readlines(1)

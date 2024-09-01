@@ -238,11 +238,22 @@ def extractTrainingSample(sampleNumber, vocabulary, sentences, inputLength):
 #	stepSize = the learning rate
 #	steps = how many steps to perform with the provided input and output pair
 #	result/logHandle = handles to result and log files
-#
-def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resultHandle, logHandle ):
+#	Vwords = an array of all vocabulary words
+def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resultHandle, logHandle, Vwords ):
 
-	# Train
+	# Log test info
 	logHandle.write("Start of training sample minimisation.\n")
+	
+	# Find input and output words - for logging purposes
+	loggingInputWords = []
+	
+	for i in range(0,len(inputIndex),1):
+		loggingInputWords.append(Vwords[inputIndex[i]])
+	loggingOutputWord = Vwords[outputIndex]
+	
+	logHandle.write("Input Sentence: " + str(loggingInputWords) + "\n")
+	logHandle.write("Target Output: " + str(loggingOutputWord) + "\n\n")
+	
 
 	# Find error for random initialisation
 #	error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
@@ -260,16 +271,20 @@ def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resu
 		I[:,i] = V[inputIndex[i]]
 
 
-	# Forward pass
-	T = forwardPass(T,I,V,t)
 
 	for i in range(0,steps,1):
+		# Forward pass
+		T = forwardPass(T,I,V,t)
+
+
 		backPropagate(T,V,stepSize)
 
 		error = T.decoder.output.error
 		#W = updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
 		#error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
 		#resultHandle.write("Step " + str(i) + " error: " + str(error) + "\n")
+
+		logHandle.write("Error after step " + str(i) + " is: " + str(error) + "\n")
 		print("Error after step " + str(i) + " is: " + str(error))
 
 	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
@@ -431,6 +446,23 @@ def backPropagate(T,V,stepSize):
 # Outputs:
 #	returns a transformer object
 def forwardPass(T,I,V,t):
+
+	T.decoder.feedForward.input.weight.setInput(I)
+	T.decoder.feedForward.input.weight.findOutput()
+
+	I = T.decoder.feedForward.input.weight.output
+	T.decoder.feedForward.input.bias.setInput(I)
+	T.decoder.feedForward.input.bias.findOutput()
+
+	I = T.decoder.feedForward.input.bias.output
+	T.decoder.feedForward.output.weightReLu.setInput(I)
+	T.decoder.feedForward.output.weightReLu.findOutput()
+
+	I = T.decoder.feedForward.output.weightReLu.output
+	T.decoder.feedForward.output.bias.setInput(I)
+	T.decoder.feedForward.output.bias.findOutput()
+
+	I = T.decoder.feedForward.output.bias.output
 	T.decoder.feedForward.norm.gain.setInput(I,I)
 	T.decoder.feedForward.norm.gain.findMean()
 	T.decoder.feedForward.norm.gain.findVariance()
@@ -540,6 +572,24 @@ class weight:
 		# Increment the parent count
 		self.parentCount = self.parentCount + 1
 
+	def findOutput(self):
+		# Output is:
+		#	O_ij = W_ik * I_kj
+
+		# Set abbreviations
+		W = self.weight
+		I = self.input
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+		WrowNum = W.shape[0]
+		WcolNum = W.shape[1]
+
+		O = np.zeros(shape=(WrowNum,IcolNum))
+		for i in range(0,WrowNum,1):
+			for j in range(0,IcolNum,1):
+				for k in range(0,WcolNum,1):
+					O[i,j] = O[i,j] + W[i,k] * I[k,j]
+		self.output = O
 
 
 
@@ -599,18 +649,16 @@ class feedForward:
 
 	def __init__(self):
 		self.norm = norm()
-		self.output = affine()
-		self.input = affineReLu()
+		self.output = affineReLu()
+		self.input = affine()
 
 
 class affineReLu(weight):
 
 	def __init__(self, biasRowNum = 5, biasColNum = 5, weightRowNum= 5, weightColNum = 5):
-		self.biasReLu = biasReLu(biasRowNum, biasColNum)
-		self.weight = weight(weightRowNum, weightColNum)
+		self.bias = bias(biasRowNum, biasColNum)
+		self.weightReLu = weightReLu(weightRowNum, weightColNum)
 
-	def findUpdateMatrix():
-		updateMatrix = stuff
 
 
 class affine:
@@ -618,9 +666,6 @@ class affine:
 	def __init__(self, biasRowNum = 5, biasColNum = 5, weightRowNum = 5, weightColNum = 5):
 		self.bias = bias(biasRowNum,biasColNum)
 		self.weight = weight(weightRowNum,weightColNum)
-
-	def findUpdateMatrix():
-		updateMatrix = stuff
 
 
 class norm:
@@ -639,7 +684,7 @@ class weightToError(weight):
 		self.input = I
 
 	def findError(self):
-		self.error = np.exp(-self.output)
+		self.error = 1 - np.exp(-self.output)
 
 	def findOutput(self,V,t):
 		# Output is the error:
@@ -827,7 +872,6 @@ class bias(weight):
 				self.output[k,l] = I[k,l] + B[k,l]
 
 	def findUpdateMatrix(self,outputGrad):
-		
 		# Set abbreviations
 		OG = outputGrad
 		OGrowNum = OG.shape[0]
@@ -988,11 +1032,78 @@ class gain(weight):
 				self.variance[i,j] = vars[i,0]
 
 
-
-class biasReLu(weight):
+class weightReLu(weight):
 
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum,colNum)
+
+	def findInputGradient(self,outputGradient):
+		# Input Gradient is:
+		#	IF I_ab < 0 THEN: I'_ij = 0
+		#	IF I_ab > 0 THEN: I'_ij = E'_ij * W_ij
+		# Where:
+		#	I_ab is the input
+		#	I'_ij is the input gradient
+
+		# Define abbreviations
+		I = self.input
+		W = self.weight
+		OG = outputGradient
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+
+		self.inputGradient = np.zeros(shape=(IrowNum,IcolNum))
+		for i in range(0,IrowNum,1):
+			for j in range(0,IcolNum,1):
+				if( I[i,j] > 0 ):
+					self.inputGradient[i,j] = OG[ij] * W[i,j]
+
+
+	def findUpdateMatrix(self):
+		# Update matrix is:
+		#	M_lm = E'_lj * f_mj( I_ab )
+		# Where:
+		#	f_mj is the ReLu function
+		
+		# Define abbreviations
+		I = self.input
+		W = self.weight
+		OG = outputGradient
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+		WrowNum = W.shape[0]
+		WcolNum = W.shape[1]
+
+		UM = np.zeros(shape=(WrowNum,WcolNum))
+		for l in range(0,WrowNum,1):
+			for m in range(0,WcolNum,1):
+				for j in range(0,IcolNum,1):
+					if( I[l,m] > 0 ):
+						UM[l,m] = UM[l,m] + OG[l,j] * I[m,j]
+		self.updateMatrix = UM
+
+
+	def findOutput(self):
+		# Output is:
+		#	O_ij = W_ik * f_kj( I_ab )
+		# Where:
+		#	f_kj is the ReLu function acting on I_ab
+
+		# Define abbreviations
+		W = self.weight
+		I = self.input
+		WrowNum = W.shape[0]
+		WcolNum = W.shape[1]
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+
+		O = np.zeros(shape=(WrowNum,IcolNum))
+		for i in range(0,WrowNum,1):
+			for j in range(0,IcolNum,1):
+				for k in range(0,WcolNum,1):
+					if( I[k,j] > 0 ):
+						O[i,j] = O[i,j] + W[i,k] * I[k,j]
+		self.output = O
 
 
 class query(weight):
