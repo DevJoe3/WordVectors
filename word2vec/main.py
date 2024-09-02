@@ -85,6 +85,9 @@ sampleSize = 10
 Mean = 0
 Variance = 5
 
+# Set random seed
+seedNumber = random.randint(1,12345678901234567890)
+random.seed(seedNumber)
 
 
 # Allow the user to override default parms
@@ -137,6 +140,7 @@ resultHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
 resultHandle.write('contextSpread: ' + str(contextSpread) + '\n')
 resultHandle.write('sampleSize: ' + str(sampleSize) + '\n')
 resultHandle.write('corpusSize: ' + str(corpusSize) + '\n')
+resultHandle.write('randomSeed: ' + str(seedNumber) + '\n')
 resultHandle.write('\n\n')
 resultHandle.write('''
 Results
@@ -153,6 +157,7 @@ logHandle.write('stepSize: ' + str(stepSize) + '\n')
 logHandle.write('trainingLength: ' + str(trainingLength) + '\n')
 logHandle.write('vocabularySize: ' + str(vocabularySize) + '\n')
 logHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
+logHandle.write('randomSeed: ' + str(seedNumber) + '\n')
 logHandle.write('\n\n')
 logHandle.write('''
 Results

@@ -204,24 +204,28 @@ def extractTrainingSample(sampleNumber, contextSpread, vocabulary, corpus):
 	return [ inputIndex, outputIndex ]
 
 
-def minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle ):
+def minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle, sampleNumber, sampleSize ):
 
 	Vs = len(W[:,0])
 	Es = len(W[0][:])
-	
+
 	# Train
 	logHandle.write("Start of main function.\n")
 
 	# Find error for random initialisation
 	error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
-	resultHandle.write("Initial error: " + str(error) + "\n")
+#	resultHandle.write("Initial error: " + str(error) + "\n")
 
 	for i in range(0,trainingLength,1):
 		W = updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
 		error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
-		resultHandle.write("Step " + str(i) + " error: " + str(error) + "\n")
-		print("Error after step " + str(i) + " is: " + str(error))
+#		resultHandle.write("Step " + str(i) + " error: " + str(error) + "\n")
+#		print("Error after step " + str(i) + " of " + str(trainingLength) + " is: " + str(error))
+		print("Sample " + str(sampleNumber) + " of " + str(sampleSize) + ", step " + str(i) + " of " + str(trainingLength) + ". Error is: " + str(error))
+		logHandle.write("Error after step " + str(i) + " of " + str(trainingLength) + " is: " + str(error))
 
+
+	resultHandle.write("Step " + str(i) + " of " + str(trainingLength) + " error: " + str(error) + "\n")
 	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
 	return W
 
@@ -248,6 +252,14 @@ def minimiseTrainingSpace( sampleSize, contextSpread, trainingLength, vocabulary
 
 		[ inputIndex, outputIndex ] = extractTrainingSample(sampleNumber, contextSpread, vocabulary, corpus)
 
+
+		# Log progress
+		logHandle.write("\nSample Number: " + str(sampleNumber) + " of " + str(sampleSize) + "\n")
+		logHandle.write("Target Word: " + str(vocabulary[outputIndex]) + "\n")
+		resultHandle.write("\nSample Number: " + str(sampleNumber) + " of " + str(sampleSize) + "\n")
+		resultHandle.write("Target Word: " + str(vocabulary[outputIndex]) + "\n")
+
+
 		print("\n\n\n")
 		print("Now updating for:\n")
 		inputWords = []
@@ -256,6 +268,6 @@ def minimiseTrainingSpace( sampleSize, contextSpread, trainingLength, vocabulary
 		print("Context words: " + str(inputWords) + "\n")
 		print("Output word is: " + str(vocabulary[outputIndex]) + "\n\n")
 
-		W = minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle )
+		W = minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle, sampleNumber, sampleSize )
 
 	return W

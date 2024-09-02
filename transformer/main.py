@@ -95,6 +95,14 @@ sampleNumber = 142
 delimiter = '\t'
 
 
+# Architecture Parameters
+#########################
+
+# Feed Forward Dimension
+FFDimension = 20
+
+
+
 # W2V Dependant Paramters
 ###########################
 # NOTE:
@@ -104,7 +112,58 @@ delimiter = '\t'
 
 corpusSize = 1000
 
-embeddingSize = 2
+embeddingSize = 5
+
+
+# Random Parameters
+###################
+seedNumber = random.randint(1,12345678901234567890)
+random.seed(seedNumber)
+
+
+
+
+# Allow the user to override default parms
+##########################################
+print('''
+#################################
+##### RUNNING main.py ###########
+#################################
+\n\n
+''')
+
+print("\nSet custom parameters? (Enter 'Yes' to set custom. Enter an empty string for no): ")
+choice = input()
+print("\n")
+
+if choice != "":
+	print("\nSet the number of steps to perform: ")
+	trainingLength = int(input())
+	print("\n")
+
+	print("\nSet the number of steps to perform: ")
+	steps = int(input())
+	print("\n")
+
+	print("Use a step size of: ")
+	stepSize = float(input())
+	print("\n")
+
+	print("Use a maximumSentenceLength of: ")
+	maximumSentenceLength = int(input())
+	print("\n")
+
+	print("Use a sampleNumber of: ")
+	sampleNumber = int(input())
+	print("\n")
+
+	print("Use a FFDimension of: ")
+	FFDimension = int(input())
+	print("\n")
+
+	print("Use an Embedding size of: ")
+	embeddingSize = int(input())
+	print("\n")
 
 
 
@@ -130,37 +189,6 @@ vocabularySize = len(vocabulary) + 3
 sentences = corpusToSentences(corpus, delimiter)
 
 
-# Allow the user to override default parms
-##########################################
-print('''
-#################################
-##### RUNNING main.py ###########
-#################################
-\n\n
-''')
-
-print("\nSet custom parameters? (Enter 'Yes' to set custom. Enter an empty string for no): ")
-choice = input()
-print("\n")
-
-if choice != "":
-	print("\nSet the number of steps to perform: ")
-	trainingLength = int(input())
-	print("\n")
-
-	print("Use a step size of: ")
-	stepSize = float(input())
-	print("\n")
-
-	print("Use an embedding size of: ")
-	embeddingSize = int(input())
-	print("\n\n\n")
-
-	print("Use a sample size of: ")
-	sampleSize = int(input())
-	print("\n\n\n")
-
-
 
 # Log settings
 ##############
@@ -176,7 +204,9 @@ resultHandle.write('vocabularySize: ' + str(vocabularySize) + '\n')
 resultHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
 resultHandle.write('sampleSize: ' + str(sampleNumber) + '\n')
 resultHandle.write('corpusSize: ' + str(corpusSize) + '\n')
+resultHandle.write('FeedForward Dimension: ' + str(FFDimension) + '\n')
 resultHandle.write('maximumSentenceLength: ' + str(maximumSentenceLength) + '\n')
+resultHandle.write('randomSeedNumber: ' + str(seedNumber) + '\n')
 resultHandle.write('\n\n')
 resultHandle.write('''
 Results
@@ -196,13 +226,16 @@ logHandle.write('vocabularySize: ' + str(vocabularySize) + '\n')
 logHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
 logHandle.write('sampleSize: ' + str(sampleNumber) + '\n')
 logHandle.write('corpusSize: ' + str(corpusSize) + '\n')
+logHandle.write('FeedForward Dimension: ' + str(FFDimension) + '\n')
 logHandle.write('maximumSentenceLength: ' + str(maximumSentenceLength) + '\n')
+logHandle.write('randomSeedNumber: ' + str(seedNumber) + '\n')
 logHandle.write('\n\n')
 logHandle.write('''
 Results
 ##########
 \n
 ''')
+
 
 
 # Create abbreviations
@@ -212,7 +245,7 @@ Es = embeddingSize
 VM = vocabularyMatrix
 d = embeddingSize
 L = maximumSentenceLength
-
+FFd = FFDimension
 
 # Instantiate the transformer
 trans = algorithm.transformer()
@@ -225,9 +258,6 @@ trans = algorithm.transformer()
 #inputLength = 5
 
 
-# Define architecture parameters
-FFDimension = 20
-
 
 # Initialise Weights
 trans.decoder.output.init(L,1)
@@ -236,10 +266,10 @@ trans.decoder.feedForward.norm.bias.init(d,L)
 trans.decoder.feedForward.norm.gain.init(d,L)
 
 trans.decoder.feedForward.output.bias.init(d,L)
-trans.decoder.feedForward.output.weightReLu.init(d,FFDimension)
+trans.decoder.feedForward.output.weightReLu.init(d,FFd)
 
-trans.decoder.feedForward.input.bias.init(FFDimension,L)
-trans.decoder.feedForward.input.weight.init(FFDimension,d)
+trans.decoder.feedForward.input.bias.init(FFd,L)
+trans.decoder.feedForward.input.weight.init(FFd,d)
 
 
 # Perform Forward Pass

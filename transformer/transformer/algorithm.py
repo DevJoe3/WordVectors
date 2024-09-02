@@ -277,7 +277,7 @@ def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resu
 		T = forwardPass(T,I,V,t)
 
 
-		backPropagate(T,V,stepSize)
+		backPropagate(T,V,stepSize,logHandle)
 
 		error = T.decoder.output.error
 		#W = updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
@@ -287,6 +287,8 @@ def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resu
 		logHandle.write("Error after step " + str(i) + " is: " + str(error) + "\n")
 		print("Error after step " + str(i) + " is: " + str(error))
 
+
+	resultHandle.write("Error after step " + str(i) + " is: " + str(error) + "\n")
 	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
 	return T
 
@@ -304,7 +306,7 @@ def minimiseTrainingSpace( sampleSize, trainingLength, vocabulary, sentences, st
 
 	Vs = len(vocabulary)
 
-	# Initialise weight matrix 
+	# Initialise weight matrix
 #	W = np.zeros(shape=(Vs,Es))
 #	for i in range(0,Vs,1):
 #		for j in range(0,Es,1):
@@ -318,23 +320,12 @@ def minimiseTrainingSpace( sampleSize, trainingLength, vocabulary, sentences, st
 
 		# Return first half of the sentence as word indices
 		# Return the last half of the sentence as word indices
-		[ inputIndex, outputIndex ] = extractTrainingSample(sampleNumber, vocabulary, sentences)
+		[ inputIndex, outputIndex ] = extractTrainingSample(sampleNumber, vocabulary, sentences, maximumSentenceLength)
 
-		print("\n\n\n")
-		print("Now updating for:\n")
-		inputWords = []
-		outputWords = []
-		for j in range(0,len(inputIndex),1):
-			inputWords.append(vocabulary[inputIndex[j]])
-		for j in range(0,len(outputIndex),1):
-			outputWords.append(vocabulary[outputIndex[j]])
-		print("Input words: " + str(inputWords) + "\n")
-		print("Output words: " + str(outputWords) + "\n\n")
+		outputIndex = outputIndex[0]
+		trans = minimiseTrainingSample(trans,VM,inputIndex,outputIndex,steps,stepSize,resultHandle,logHandle,vocabulary)
 
-		# W should be an array of weights for the entire transformer
-		W = minimiseTrainingSample( W, stepSize, trainingLength, inputIndex, outputIndex, resultHandle, logHandle )
-
-	return W
+	return trans
 
 
 def main():
@@ -397,7 +388,7 @@ def initMat(row,col):
 #	4) repeat (1-3) for the next layer, etc.
 #
 #	Finally, 5) update all weights
-def backPropagate(T,V,stepSize):
+def backPropagate(T,V,stepSize,logfile):
 
 	# FIND UPDATE MATRICES #
 	########################
@@ -405,11 +396,14 @@ def backPropagate(T,V,stepSize):
 	# Output
 	T.decoder.output.findUpdateMatrix(V,1)
 	T.decoder.output.findInputGradient(V,1)
+	T.decoder.output.logStatus(logfile)
+
 
 	# FF Norm Bias
 	O = T.decoder.output.inputGradient
 	T.decoder.feedForward.norm.bias.findUpdateMatrix(O)
 	T.decoder.feedForward.norm.bias.findInputGradient(O)
+	T.decoder.feedForward.norm.bias.logStatus(logfile)
 
 	# FF Norm Gain
 	O = T.decoder.feedForward.norm.bias.inputGradient
@@ -417,6 +411,32 @@ def backPropagate(T,V,stepSize):
 	T.decoder.feedForward.norm.gain.findVariance()
 	T.decoder.feedForward.norm.gain.findUpdateMatrix(O)
 	T.decoder.feedForward.norm.gain.findInputGradient(O)
+	T.decoder.feedForward.norm.gain.logStatus(logfile)
+
+	# FF Output Bias
+	O = T.decoder.feedForward.norm.gain.inputGradient
+	T.decoder.feedForward.output.bias.findUpdateMatrix(O)
+	T.decoder.feedForward.output.bias.findInputGradient(O)
+	T.decoder.feedForward.output.bias.logStatus(logfile)
+
+	# FF Output Weight ReLu
+	O = T.decoder.feedForward.output.bias.inputGradient
+	T.decoder.feedForward.output.weightReLu.findUpdateMatrix(O)
+	T.decoder.feedForward.output.weightReLu.findInputGradient(O)
+	T.decoder.feedForward.output.weightReLu.logStatus(logfile)
+
+	# FF Input Bias
+	O = T.decoder.feedForward.output.weightReLu.inputGradient
+	T.decoder.feedForward.input.bias.findUpdateMatrix(O)
+	T.decoder.feedForward.input.bias.findInputGradient(O)
+	T.decoder.feedForward.input.bias.logStatus(logfile)
+
+	# FF Input Weight
+	O = T.decoder.feedForward.input.bias.inputGradient
+	T.decoder.feedForward.input.weight.findUpdateMatrix(O)
+	T.decoder.feedForward.input.weight.findInputGradient(O)
+	T.decoder.feedForward.input.weight.logStatus(logfile)
+
 
 
 
@@ -509,6 +529,7 @@ class weight:
 		self.init(rowNum, colNum, mu, sigma)
 
 	def init(self, rowNum = 5, colNum = 5, mu = 0, sigma = 1):
+		self.name = "weight"
 		# init
 		self.weight = np.zeros(shape=(rowNum,colNum))
 		self.updateMatrix = np.zeros(shape=(rowNum,colNum))
@@ -516,6 +537,27 @@ class weight:
 		for i in range(0,rowNum,1):
 			for j in range(0,colNum,1):
 				self.weight[i,j] = random.gauss(mu,sigma)
+
+	# Log status
+	def logStatus(self,file):
+		# Define abbreviations
+		I = self.input
+		W = self.weight
+		O = self.output
+		IG = self.inputGradient
+		UM = self.updateMatrix
+
+		file.write("Internal parameters for " + self.name + " are:\n")
+		file.write("Input values are:\n")
+		file.write(str(I) + "\n")
+		file.write("Weight values are:\n")
+		file.write(str(W) + "\n")
+		file.write("Output values are:\n")
+		file.write(str(O) + "\n")
+		file.write("Input Gradient values are:\n")
+		file.write(str(IG) + "\n")
+		file.write("Update Matrix values are:\n")
+		file.write(str(UM) + "\n\n")
 
 	# Methods
 	def findUpdateMatrix(self, futureError):
@@ -529,9 +571,25 @@ class weight:
 
 		self.updateMatrix = futureError
 
-	def findInputGradient(self):
+	def findInputGradient(self,outputGradient):
+		# Input gradient:
+		#	I'_lm = E'_im * W_il
 
-		self.inputGradient = 1
+		# Set abbreviations
+		I = self.input
+		W = self.weight
+		OG = outputGradient
+		IrowNum = I.shape[0]
+		IcolNum = I.shape[1]
+		WrowNum = W.shape[0]
+		WcolNum = W.shape[1]
+
+		IG = np.zeros(shape=(IrowNum,IcolNum))
+		for l in range(0,IrowNum,1):
+			for m in range(0,IcolNum,1):
+				for i in range(0,WrowNum,1):
+					IG[l,m] = IG[l,m] + OG[i,m] * W[i,l]
+		self.inputGradient = IG
 
 	def updateWeight(self, learnRate):
 		# Use self.updateMatrix to update self.weight
@@ -653,7 +711,7 @@ class feedForward:
 		self.input = affine()
 
 
-class affineReLu(weight):
+class affineReLu:
 
 	def __init__(self, biasRowNum = 5, biasColNum = 5, weightRowNum= 5, weightColNum = 5):
 		self.bias = bias(biasRowNum, biasColNum)
@@ -679,6 +737,7 @@ class weightToError(weight):
 
 	def __init__(self, rowNum = 5, colNum = 1):
 		self.init(rowNum, colNum)
+		self.name = "weightToError"
 
 	def setInput(self,I):
 		self.input = I
@@ -855,6 +914,7 @@ class bias(weight):
 
 	def __init__(self, rowNum = 5, colNum = 1):
 		self.init(rowNum,colNum)
+		self.name = "bias"
 
 	def findOutput(self):
 		# Output is:
@@ -899,6 +959,7 @@ class gain(weight):
 
 	def __init__(self, rowNum = 5, colNum = 1):
 		self.init(rowNum,colNum)
+		self.name = "gain"
 
 	def findOutput(self):
 		# Output is:
@@ -914,7 +975,7 @@ class gain(weight):
 		G = self.weight
 		S = self.variance
 		mu = self.mean
-		
+
 		IrowNum = I.shape[0]
 		IcolNum = I.shape[1]
 
@@ -923,7 +984,7 @@ class gain(weight):
 		for k in range(0,IrowNum,1):
 			for l in range(0,IcolNum,1):
 				self.output[k,l] = G[k,l] * S[k,l]**(-1) * (I[k,l] + J[k,l] - mu[k,l])
-		
+
 
 	def findUpdateMatrix(self, outputGrad):
 
@@ -957,7 +1018,7 @@ class gain(weight):
 		J = self.input[1]
 		IrowNum = I.shape[0]
 		IcolNum = I.shape[1]
-		
+
 		G = self.weight
 		S = self.variance
 		mu = self.mean
@@ -1036,14 +1097,15 @@ class weightReLu(weight):
 
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum,colNum)
+		self.name = "weightReLu"
 
 	def findInputGradient(self,outputGradient):
 		# Input Gradient is:
-		#	IF I_ab < 0 THEN: I'_ij = 0
-		#	IF I_ab > 0 THEN: I'_ij = E'_ij * W_ij
+		#	IF I_lm < 0 THEN: I'_lm = 0
+		#	IF I_lm > 0 THEN: I'_lm = E'_im * W_il
 		# Where:
-		#	I_ab is the input
-		#	I'_ij is the input gradient
+		#	I_lm is the input
+		#	I'_lm is the input gradient
 
 		# Define abbreviations
 		I = self.input
@@ -1051,20 +1113,23 @@ class weightReLu(weight):
 		OG = outputGradient
 		IrowNum = I.shape[0]
 		IcolNum = I.shape[1]
+		WrowNum = W.shape[0]
+		WcolNum = W.shape[1]
 
 		self.inputGradient = np.zeros(shape=(IrowNum,IcolNum))
-		for i in range(0,IrowNum,1):
-			for j in range(0,IcolNum,1):
-				if( I[i,j] > 0 ):
-					self.inputGradient[i,j] = OG[ij] * W[i,j]
+		for l in range(0,IrowNum,1):
+			for m in range(0,IcolNum,1):
+				for i in range(0,WrowNum,1):
+					if( I[l,m] > 0 ):
+						self.inputGradient[l,m] = OG[i,m] * W[i,l]
 
 
-	def findUpdateMatrix(self):
+	def findUpdateMatrix(self,outputGradient):
 		# Update matrix is:
 		#	M_lm = E'_lj * f_mj( I_ab )
 		# Where:
 		#	f_mj is the ReLu function
-		
+
 		# Define abbreviations
 		I = self.input
 		W = self.weight
@@ -1078,7 +1143,7 @@ class weightReLu(weight):
 		for l in range(0,WrowNum,1):
 			for m in range(0,WcolNum,1):
 				for j in range(0,IcolNum,1):
-					if( I[l,m] > 0 ):
+					if( I[m,j] > 0 ):
 						UM[l,m] = UM[l,m] + OG[l,j] * I[m,j]
 		self.updateMatrix = UM
 
@@ -1109,15 +1174,20 @@ class weightReLu(weight):
 class query(weight):
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum, colNum)
+		self.name = "query"
 
 
 class key(weight):
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum, colNum)
+		self.name = "key"
 
 
 class value(weight):
 	def __init__(self, rowNum = 5, colNum = 5):
 		self.init(rowNum, colNum)
+		self.name = "value"
 
+	def logStatus(self,logHandle):
+		self.logStatus(logHandle)
 
