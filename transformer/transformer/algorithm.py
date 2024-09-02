@@ -253,6 +253,8 @@ def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resu
 	
 	logHandle.write("Input Sentence: " + str(loggingInputWords) + "\n")
 	logHandle.write("Target Output: " + str(loggingOutputWord) + "\n\n")
+	print("Input Sentence: " + str(loggingInputWords) + "\n")
+	print("Target Output: " + str(loggingOutputWord) + "\n\n")
 	
 
 	# Find error for random initialisation
@@ -297,7 +299,7 @@ def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resu
 
 
 # Loop over corpus
-def minimiseTrainingSpace( sampleSize, trainingLength, vocabulary, sentences, stepSize, resultHandle, logHandle ):
+def minimiseTrainingSpace( trans, VM, steps, stepSize, sampleSize, sentences, maximumSentenceLength, vocabulary, resultHandle, logHandle ):
 
 	# Set distribution for initialisation of weight matrix
 	# Currently, this is a gaussian

@@ -9,7 +9,7 @@ from time import time
 
 # Required custom algorithm libraries
 import transformer.algorithm as algorithm
-from transformer.algorithm import minimiseTrainingSample as minimiseTrainingSample
+from transformer.algorithm import minimiseTrainingSpace as minimiseTrainingSpace
 from transformer.algorithm import extractTrainingSample as extractTrainingSample
 
 # Required custom libraries for formatting
@@ -80,16 +80,16 @@ Execution start time:
 trainingLength = 1
 
 # Number of steps for each training sample
-steps = 333
+steps = 10
 
 # Step size for each backpropagation step
 stepSize = 0.0001
 
 # Maximum sentence length handled by the transformer
-maximumSentenceLength = 15
+maximumSentenceLength = 40
 
 # TESTING PARAMETER
-sampleNumber = 142
+sampleSize = 100
 
 # The character that separates words in the corpus
 delimiter = '\t'
@@ -202,7 +202,7 @@ resultHandle.write('steps: ' + str(steps) + '\n')
 resultHandle.write('trainingLength: ' + str(trainingLength) + '\n')
 resultHandle.write('vocabularySize: ' + str(vocabularySize) + '\n')
 resultHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
-resultHandle.write('sampleSize: ' + str(sampleNumber) + '\n')
+resultHandle.write('sampleSize: ' + str(sampleSize) + '\n')
 resultHandle.write('corpusSize: ' + str(corpusSize) + '\n')
 resultHandle.write('FeedForward Dimension: ' + str(FFDimension) + '\n')
 resultHandle.write('maximumSentenceLength: ' + str(maximumSentenceLength) + '\n')
@@ -224,7 +224,7 @@ logHandle.write('steps: ' + str(steps) + '\n')
 logHandle.write('trainingLength: ' + str(trainingLength) + '\n')
 logHandle.write('vocabularySize: ' + str(vocabularySize) + '\n')
 logHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
-logHandle.write('sampleSize: ' + str(sampleNumber) + '\n')
+logHandle.write('sampleSize: ' + str(sampleSize) + '\n')
 logHandle.write('corpusSize: ' + str(corpusSize) + '\n')
 logHandle.write('FeedForward Dimension: ' + str(FFDimension) + '\n')
 logHandle.write('maximumSentenceLength: ' + str(maximumSentenceLength) + '\n')
@@ -274,10 +274,11 @@ trans.decoder.feedForward.input.weight.init(FFd,d)
 
 # Perform Forward Pass
 
-[inputIndex,outputIndex] = extractTrainingSample(sampleNumber,vocabulary,sentences,L)
+#[inputIndex,outputIndex] = extractTrainingSample(sampleNumber,vocabulary,sentences,L)
 
-outputIndex = outputIndex[0]
-T = minimiseTrainingSample(trans,VM,inputIndex,outputIndex,steps,stepSize,resultHandle,logHandle,vocabulary)
+#outputIndex = outputIndex[0]
+#T = minimiseTrainingSample(trans,VM,inputIndex,outputIndex,steps,stepSize,resultHandle,logHandle,vocabulary)
+T = minimiseTrainingSpace(trans,VM,steps,stepSize,sampleSize,sentences,maximumSentenceLength,vocabulary,resultHandle,logHandle)
 
 
 

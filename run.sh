@@ -71,6 +71,16 @@ DOC
 	done
 	echo "	" >> wordVectors.tmp
 
+	echo -n "." >> wordVectors.tmp
+	for (( i=0; i<$wordDimension; i++ )); do
+		if [ $i = '3' ]; then
+			echo -n "	1" >> wordVectors.tmp
+		else
+			echo -n "	0" >> wordVectors.tmp
+		fi
+	done
+	echo "	" >> wordVectors.tmp
+
 
 	# COMBINE FILES
 	cat wordVectors.tsv >> wordVectors.tmp
