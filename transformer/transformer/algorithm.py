@@ -15,142 +15,6 @@ import ipdb as db
 # Algorithm
 ###########
 
-def findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle ):
-
-	logHandle.write("\nStart of updateWeights function.\n\n")
-
-
-	# Set context size
-	c = len(inputIndex)
-
-	# Create input vector
-	I = np.zeros(Vs)
-	for i in range(0,c,1):
-		I[inputIndex[i]] = 1/c
-
-	# Create average word vector
-	A = np.zeros(Es)
-	for i in range(0,c,1):
-		for j in range(0,Es,1):
-			A[j] = A[j] + W[inputIndex[i],[j]]/c
-
-	# Calculate all overlaps
-	O = np.zeros(Vs)
-	for i in range(0,Vs,1):
-		for j in range(0,Es,1):
-			O[i] = O[i] + W[i,j]*A[j]
-
-	# Calculate overlap exponential
-	expO = np.zeros(Vs)
-	for i in range(0,Vs,1):
-		expO[i] = exp(O[i])
-
-	# Calculate the normalisation constant
-	const = 0
-	for i in range(0,Vs,1):
-		const = const + expO[i]
-
-	# Calculate the error for the output word
-	error = 1 - expO[outputIndex]/const
-
-	return error
-
-
-# Pass in a weight matrix, w, of dimension [V]x[D]
-#
-# Pass in a scalar step size, dw, this is the learning rate
-#
-# Pass in a vector of input indices, 'inputIndex', of dimension equal to the context size
-#
-# Pass in a scalar output index, 'outputIndex'
-#
-# Pass in the vocabulary size, Vs
-#
-# Pass in the embedding size, Es
-#
-# Pass in a handle to a result file, 'resultHandle'
-#
-# Pass in a handle to a log file, 'logHandle'
-#
-def updateWeights( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle ):
-
-	logHandle.write("\nStart of updateWeights function.\n\n")
-
-
-	# Set context size
-	c = len(inputIndex)
-
-	# Create input vector
-	I = np.zeros(Vs)
-	for i in range(0,c,1):
-		I[inputIndex[i]] = 1/c
-
-	# Create average word vector
-	A = np.zeros(Es)
-	for i in range(0,c,1):
-		for j in range(0,Es,1):
-			A[j] = A[j] + W[inputIndex[i],[j]]/c
-
-
-	# Calculate all overlaps
-	O = np.zeros(Vs)
-	for i in range(0,Vs,1):
-		for j in range(0,Es,1):
-			O[i] = O[i] + W[i,j]*A[j]
-
-	# Calculate overlap exponential
-	expO = np.zeros(Vs)
-	for i in range(0,Vs,1):
-		expO[i] = exp(O[i])
-
-	# Calculate the normalisation constant
-	const = 0
-	for i in range(0,Vs,1):
-		const = const + expO[i]
-
-	# Calculate the error for all words
-	error = np.zeros(Vs)
-	for i in range(0,Vs,1):
-		error[i] = - expO[i]/const
-	error[outputIndex] = 1 + error[outputIndex]
-
-
-	# log values
-	logHandle.write("Update variables are:\n")
-	logHandle.write("Average 1-hot vector: " + str(I) + "\n")
-	logHandle.write("Average input vector: " + str(A) + "\n")
-	logHandle.write("Overlaps: " + str(O) + "\n")
-	logHandle.write("Norm constant: " + str(const) + "\n\n")
-	logHandle.write("Errors: " + str(error) + "\n\n")
-
-	logHandle.write("Probability of output word: " + str(expO[outputIndex]/const) + "\n\n")
-
-
-	
-	# Now calculate the update matrix
-	# This is comprised of two terms:
-	#	alpha + beta
-	# alpha scales each input vector by its error
-	# beta adds the average vector to each word scaled by it error
-	dW = np.zeros([Vs,Es])
-	for i in range(0,Vs,1):
-		for j in range(0,Es,1):
-			alpha = I[i]*error[i]*W[i,j]
-			beta = error[i]*A[j]
-			dW[i,j] = alpha + beta
-	logHandle.write("Update matrix is:\n")
-	logHandle.write(str(dW) + "\n\n")
-
-
-	# Update weight matrix
-	for i in range(0, Vs, 1):
-		for j in range(0, Es, 1):
-			W[i,j] = W[i,j] + stepSize * dW[i,j]
-	logHandle.write("New weight matrix is:\n")
-	logHandle.write(str(W) + "\n\n")
-
-	return W
-
 # Return a unique input-output training pair for a given sampleNumber
 # Returned values are the indices of the words in the 'vocabulary'
 #
@@ -192,7 +56,10 @@ def extractTrainingSample(sampleNumber, vocabulary, sentences, inputLength):
 
 	# Limit the max size of a sentence
 	# Begin by padding the array
+
 	sentenceLength = len(sentenceArray)
+
+
 	for i in range(sentenceLength,inputLength,1):
 		sentenceArray.append('<PAD>')
 	# Next, truncate down to the limit
@@ -218,6 +85,7 @@ def extractTrainingSample(sampleNumber, vocabulary, sentences, inputLength):
 				inputIndex.append(j)
 				break
 
+	db.set_trace()
 	# Loop over output words
 	for i in range(0,len(outputWords),1):
 		# Loop over vocabulary
@@ -239,7 +107,7 @@ def extractTrainingSample(sampleNumber, vocabulary, sentences, inputLength):
 #	steps = how many steps to perform with the provided input and output pair
 #	result/logHandle = handles to result and log files
 #	Vwords = an array of all vocabulary words
-def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resultHandle, logHandle, Vwords ):
+def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resultHandle, logHandle, Vwords, sampleNumber, sampleSize ):
 
 	# Log test info
 	logHandle.write("Start of training sample minimisation.\n")
@@ -286,11 +154,11 @@ def minimiseTrainingSample( T, V, inputIndex, outputIndex, steps, stepSize, resu
 		#error = findError( W, stepSize, inputIndex, outputIndex, Vs, Es, resultHandle, logHandle )
 		#resultHandle.write("Step " + str(i) + " error: " + str(error) + "\n")
 
-		logHandle.write("Error after step " + str(i) + " is: " + str(error) + "\n")
-		print("Error after step " + str(i) + " is: " + str(error))
+		logHandle.write("Sample " + str(sampleNumber) + " of " + str(sampleSize) + ", step " + str(i) + " of " + str(steps) + ". Error is: " + str(error) + "\n")
+		print("Sample " + str(sampleNumber) + " of " + str(sampleSize) + ", step " + str(i) + " of " + str(steps) + ". Error is: " + str(error) + "\n")
 
 
-	resultHandle.write("Error after step " + str(i) + " is: " + str(error) + "\n")
+	resultHandle.write("Sample " + str(sampleNumber) + " of " + str(sampleSize) + ", step " + str(i) + " of " + str(steps) + ". Error is: " + str(error) + "\n")
 	print("\n\nEXECUTION COMPLETED SUCCESSFULLY\n\n")
 	return T
 
@@ -319,13 +187,13 @@ def minimiseTrainingSpace( trans, VM, steps, stepSize, sampleSize, sentences, ma
 	# Loop over all samples
 	for sampleNumber in range( 0, sampleSize, 1):
 
-
+		sampleNumber = 57
 		# Return first half of the sentence as word indices
 		# Return the last half of the sentence as word indices
 		[ inputIndex, outputIndex ] = extractTrainingSample(sampleNumber, vocabulary, sentences, maximumSentenceLength)
 
 		outputIndex = outputIndex[0]
-		trans = minimiseTrainingSample(trans,VM,inputIndex,outputIndex,steps,stepSize,resultHandle,logHandle,vocabulary)
+		trans = minimiseTrainingSample(trans,VM,inputIndex,outputIndex,steps,stepSize,resultHandle,logHandle,vocabulary,sampleNumber,sampleSize)
 
 	return trans
 

@@ -10,12 +10,12 @@ contextSpread=2
 sampleSize=100
 
 # SET TRANSFORMER PARAMETERS
-stepsT=1000
-stepSizeT=0.001
-maximumSentenceLengthT=15
-sampleNumberT=142
+stepsT=1
+stepSizeT=0.0001
+maximumSentenceLengthT=30
+sampleNumberT=1
 FFDimensionT=11
-sampleSizeT=10
+sampleSizeT=500
 
 
 
@@ -96,7 +96,6 @@ $sampleSizeT
 $stepsT
 $stepSizeT
 $maximumSentenceLengthT
-$sampleNumberT
 $FFDimensionT
 $wordDimension
 DOC

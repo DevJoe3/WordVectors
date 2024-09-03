@@ -77,7 +77,7 @@ Execution start time:
 #	present during the W2V process	
 
 # How many samples to minimise over
-trainingLength = 1
+sampleSize = 1
 
 # Number of steps for each training sample
 steps = 10
@@ -87,9 +87,6 @@ stepSize = 0.0001
 
 # Maximum sentence length handled by the transformer
 maximumSentenceLength = 40
-
-# TESTING PARAMETER
-sampleSize = 100
 
 # The character that separates words in the corpus
 delimiter = '\t'
@@ -138,7 +135,7 @@ print("\n")
 
 if choice != "":
 	print("\nSet the number of steps to perform: ")
-	trainingLength = int(input())
+	sampleSize = int(input())
 	print("\n")
 
 	print("\nSet the number of steps to perform: ")
@@ -151,10 +148,6 @@ if choice != "":
 
 	print("Use a maximumSentenceLength of: ")
 	maximumSentenceLength = int(input())
-	print("\n")
-
-	print("Use a sampleNumber of: ")
-	sampleNumber = int(input())
 	print("\n")
 
 	print("Use a FFDimension of: ")
@@ -199,7 +192,7 @@ Parameters
 ''')
 resultHandle.write('stepSize: ' + str(stepSize) + '\n')
 resultHandle.write('steps: ' + str(steps) + '\n')
-resultHandle.write('trainingLength: ' + str(trainingLength) + '\n')
+resultHandle.write('sampleSize: ' + str(sampleSize) + '\n')
 resultHandle.write('vocabularySize: ' + str(vocabularySize) + '\n')
 resultHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
 resultHandle.write('sampleSize: ' + str(sampleSize) + '\n')
@@ -221,7 +214,7 @@ Parameters
 ''')
 logHandle.write('stepSize: ' + str(stepSize) + '\n')
 logHandle.write('steps: ' + str(steps) + '\n')
-logHandle.write('trainingLength: ' + str(trainingLength) + '\n')
+logHandle.write('sampleSize: ' + str(sampleSize) + '\n')
 logHandle.write('vocabularySize: ' + str(vocabularySize) + '\n')
 logHandle.write('embeddingSize: ' + str(embeddingSize) + '\n')
 logHandle.write('sampleSize: ' + str(sampleSize) + '\n')
